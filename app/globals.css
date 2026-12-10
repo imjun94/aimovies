@@ -1,26 +1,18 @@
+/* MUI styles are emitted into the `mui` layer (enableCssLayer), placed before
+   `utilities`, so Tailwind utility classes win over MUI defaults. */
+@layer theme, base, mui, components, utilities;
+
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+  --color-brand: #4f46e5;
+  --color-brand-soft: #eef2ff;
+  --color-surface: #f6f7fb;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
+html,
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-surface);
 }
