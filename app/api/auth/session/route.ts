@@ -24,26 +24,39 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "invalid_request" }, { status: 400 });
   }
 
-  const auth = adminAuth(); // outside try: missing config should fail loudly, not look like a bad token
+  let auth;
+  try {
+    auth = adminAuth();
+  } catch (err) {
+    console.error("[auth/session] Firebase Admin is not configured", err);
+    return NextResponse.json({ error: "server_config" }, { status: 500 });
+  }
+
   let token;
   try {
     token = await auth.verifyIdToken(body.idToken, true);
-  } catch {
+  } catch (err) {
+    console.error("[auth/session] ID token rejected", err);
     return NextResponse.json({ error: "invalid_token" }, { status: 401 });
   }
   if (Date.now() / 1000 - token.auth_time > MAX_SIGN_IN_AGE_SECONDS) {
     return NextResponse.json({ error: "stale_sign_in" }, { status: 401 });
   }
-  if (!token.email || !token.email_verified || !(await isEmailAllowed(token.email))) {
-    return NextResponse.json({ error: "not_allowed", email: token.email ?? null }, { status: 403 });
+
+  try {
+    if (!token.email || !token.email_verified || !(await isEmailAllowed(token.email))) {
+      return NextResponse.json({ error: "not_allowed", email: token.email ?? null }, { status: 403 });
+    }
+    await upsertUserFromToken(token);
+    const sessionCookie = await auth.createSessionCookie(body.idToken, { expiresIn: SESSION_MAX_AGE_SECONDS * 1000 });
+
+    const response = NextResponse.json({ ok: true });
+    response.cookies.set(SESSION_COOKIE, sessionCookie, { ...cookieOptions, maxAge: SESSION_MAX_AGE_SECONDS });
+    return response;
+  } catch (err) {
+    console.error("[auth/session] Failed to create the session", err);
+    return NextResponse.json({ error: "session_failed" }, { status: 500 });
   }
-
-  await upsertUserFromToken(token);
-  const sessionCookie = await auth.createSessionCookie(body.idToken, { expiresIn: SESSION_MAX_AGE_SECONDS * 1000 });
-
-  const response = NextResponse.json({ ok: true });
-  response.cookies.set(SESSION_COOKIE, sessionCookie, { ...cookieOptions, maxAge: SESSION_MAX_AGE_SECONDS });
-  return response;
 }
 
 /** Sign out: clear the session cookie. */

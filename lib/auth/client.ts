@@ -37,8 +37,18 @@ export async function signIn(): Promise<SignInResult> {
     const body = (await res.json().catch(() => ({}))) as { email?: string | null };
     return { status: "not_allowed", email: body.email ?? null };
   }
-  return { status: "error", message: "Couldn't start your session. Please try again." };
+  const { error } = (await res.json().catch(() => ({}))) as { error?: string };
+  const hint = (error && SESSION_HINTS[error]) ?? "Please try again.";
+  return { status: "error", message: `Couldn't start your session (${error ?? `HTTP ${res.status}`}). ${hint}` };
 }
+
+/** What each `/api/auth/session` failure means; details are in the server log. */
+const SESSION_HINTS: Record<string, string> = {
+  server_config: "The server's Firebase Admin credentials (FIREBASE_ADMIN_*) are missing or invalid.",
+  invalid_token: "The server rejected the Google sign-in. Check that the server's Firebase project matches NEXT_PUBLIC_FIREBASE_PROJECT_ID.",
+  stale_sign_in: "The sign-in took too long. Please try again.",
+  session_failed: "The server couldn't reach Firestore or create the session. Check the server log.",
+};
 
 export async function signOutSession(): Promise<void> {
   await fetch("/api/auth/session", { method: "DELETE" });
