@@ -3,6 +3,7 @@
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlineOutlined";
 import SendOutlinedIcon from "@mui/icons-material/SendOutlined";
+import SyncIcon from "@mui/icons-material/Sync";
 import Alert from "@mui/material/Alert";
 import Autocomplete from "@mui/material/Autocomplete";
 import Button from "@mui/material/Button";
@@ -21,6 +22,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import useSWR from "swr";
 import { useSessionUser } from "@/components/auth/SessionProvider";
+import { SyncDetailsDialog } from "@/components/library/SyncDetailsDialog";
 import { PostsTable } from "@/components/posts/PostsTable";
 import { useNotify } from "@/components/providers/ToastProvider";
 import { EmptyState, PageHeader, VideoStatusChip } from "@/components/ui";
@@ -65,7 +67,7 @@ function MetadataForm({ video, allTags, onSaved }: { video: Video; allTags: stri
 
   return (
     <div className="space-y-4">
-      <VideoDetailsFields value={details} onChange={setDetails} />
+      <VideoDetailsFields value={details} onChange={setDetails} stacked />
       {renamed && !video.fileDeleted && (
         <Typography variant="caption" color="text.secondary" component="p">
           Khi lưu, file sẽ được chuyển sang thư mục và tên mới trong kho lưu trữ. Các bài đã đăng không bị ảnh hưởng.
@@ -112,6 +114,7 @@ export function VideoDetail() {
   const { data: posts, mutate: mutatePosts } = usePosts(videoId);
   const { isSuperAdmin } = useSessionUser();
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [syncing, setSyncing] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
   if (error) {
@@ -175,6 +178,9 @@ export function VideoDetail() {
                   Xoá
                 </Button>
               )}
+              <Button variant="outlined" startIcon={<SyncIcon />} onClick={() => setSyncing(true)}>
+                Đồng bộ thông tin
+              </Button>
               <Button variant="contained" startIcon={<SendOutlinedIcon />} component={Link} href={`/compose?videoId=${video.id}`} disabled={video.status !== "ready"}>
                 Tạo bài đăng
               </Button>
@@ -229,6 +235,8 @@ export function VideoDetail() {
       ) : (
         <EmptyState icon={<SendOutlinedIcon sx={{ fontSize: 40 }} />} title="Chưa đăng lần nào" description="Tạo bài đăng để đăng video này lên các tài khoản đã liên kết." />
       )}
+
+      <SyncDetailsDialog video={video} open={syncing} onClose={() => setSyncing(false)} onSaved={(v) => mutate(v, { revalidate: false })} />
 
       <Dialog open={confirmDelete} onClose={() => !deleting && setConfirmDelete(false)}>
         <DialogTitle>Xoá video này?</DialogTitle>

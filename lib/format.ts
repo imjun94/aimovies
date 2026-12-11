@@ -44,6 +44,15 @@ export function thumbGradient(id: string): string {
 /** Default post title and the video's display title: "Name | Episode". */
 export const formatVideoTitle = (name: string, episode: string) => (episode ? `${name} | ${episode}` : name);
 
+/** Accent-insensitive search key: "lang thang" matches "Lang Thang" and "Lãng Thăng". */
+export const foldText = (text: string) =>
+  text
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[đĐ]/g, "d")
+    .toLowerCase()
+    .trim();
+
 /**
  * Folder/file-safe slug for storage paths: Vietnamese diacritics removed ("Tập 1" → "tap-1"),
  * so keys stay readable in the R2 dashboard and URL-safe for Upload-Post to fetch.

@@ -3,20 +3,12 @@
 import AddIcon from "@mui/icons-material/Add";
 import Autocomplete, { createFilterOptions } from "@mui/material/Autocomplete";
 import TextField from "@mui/material/TextField";
+import { foldText } from "@/lib/format";
 
 /** A value to create, shown as the last option when the typed text isn't in the list yet. */
 type Option = string | { create: string };
 
-/** Accent-insensitive: "lang thang" finds "Lang Thang" and "Lãng Thăng". */
-const fold = (text: string) =>
-  text
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .replace(/[đĐ]/g, "d")
-    .toLowerCase()
-    .trim();
-
-const baseFilter = createFilterOptions<Option>({ stringify: (o) => fold(typeof o === "string" ? o : o.create) });
+const baseFilter = createFilterOptions<Option>({ stringify: (o) => foldText(typeof o === "string" ? o : o.create) });
 
 /**
  * Dropdown of existing values with a "Thêm mới …" option for a new one. Typing is kept as the
@@ -55,8 +47,8 @@ export function CreatableSelect({
       filterOptions={(opts, state) => {
         const typed = state.inputValue.trim();
         // The full list while the field still shows a value that's already in it.
-        const filtered = options.some((o) => fold(o) === fold(typed)) ? opts : baseFilter(opts, { ...state, inputValue: fold(typed) });
-        return typed && !options.some((o) => fold(o) === fold(typed)) ? [...filtered, { create: typed }] : filtered;
+        const filtered = options.some((o) => foldText(o) === foldText(typed)) ? opts : baseFilter(opts, { ...state, inputValue: foldText(typed) });
+        return typed && !options.some((o) => foldText(o) === foldText(typed)) ? [...filtered, { create: typed }] : filtered;
       }}
       getOptionLabel={(o) => (typeof o === "string" ? o : o.create)}
       renderOption={(props, o) => {

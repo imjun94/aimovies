@@ -19,7 +19,20 @@ const sorted = (values: string[]) => [...new Set(values.filter(Boolean))].sort((
  * Library and the Drive archive, with "Thêm mới" for a new one, so videos of one series land in
  * the same folder and the names match everywhere. Choosing a known series fills in its genre.
  */
-export function VideoDetailsFields({ value, onChange, disabled, autoFocus }: { value: VideoDetails; onChange: (v: VideoDetails) => void; disabled?: boolean; autoFocus?: boolean }) {
+export function VideoDetailsFields({
+  value,
+  onChange,
+  disabled,
+  autoFocus,
+  stacked,
+}: {
+  value: VideoDetails;
+  onChange: (v: VideoDetails) => void;
+  disabled?: boolean;
+  autoFocus?: boolean;
+  /** One field per row, for narrow columns. */
+  stacked?: boolean;
+}) {
   const { data: videos } = useLibraryVideos();
   const { data: archived } = useArchiveVideos();
   const all = useMemo(() => [...(videos ?? []), ...(archived ?? [])], [videos, archived]);
@@ -30,7 +43,7 @@ export function VideoDetailsFields({ value, onChange, disabled, autoFocus }: { v
   const changeName = (name: string) => onChange({ ...value, name, genre: value.genre || all.find((v) => v.name === name && v.genre)?.genre || "" });
 
   return (
-    <div className="grid gap-3 sm:grid-cols-[1fr_1.6fr_0.9fr]">
+    <div className={stacked ? "grid gap-3" : "grid gap-3 sm:grid-cols-[1fr_1.6fr_0.9fr]"}>
       <CreatableSelect label="Thể loại" required placeholder="VD: Du lịch" options={genres} value={value.genre} onChange={(genre) => onChange({ ...value, genre })} disabled={disabled} autoFocus={autoFocus} maxLength={50} />
       <CreatableSelect label="Tên phim" required placeholder="VD: Lang Thang" options={names} value={value.name} onChange={changeName} disabled={disabled} maxLength={100} />
       <TextField
