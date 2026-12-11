@@ -40,11 +40,11 @@ export function VideoCard({ video }: { video: Video }) {
         </div>
         <div className="flex items-center justify-between border-t border-slate-100 pt-2">
           <span className="text-xs text-slate-500">
-            {video.postCount > 0 ? `Posted ${video.postCount}× · last ${formatDate(video.lastPostedAt)}` : "Not posted yet"}
+            {video.postCount > 0 ? `Đã đăng ${video.postCount} lần · gần nhất ${formatDate(video.lastPostedAt)}` : "Chưa đăng lần nào"}
           </span>
           {video.status === "ready" && (
             <Button size="small" component={Link} href={`/compose?videoId=${video.id}`} startIcon={<SendOutlinedIcon sx={{ fontSize: 16 }} />}>
-              Post
+              Đăng
             </Button>
           )}
         </div>

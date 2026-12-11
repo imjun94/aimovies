@@ -1,7 +1,7 @@
 /** Display timezone. Matches APP_TIMEZONE on the server. */
 export const TIMEZONE = "Asia/Ho_Chi_Minh";
 
-const dateTimeFmt = new Intl.DateTimeFormat("en-GB", {
+const dateTimeFmt = new Intl.DateTimeFormat("vi-VN", {
   timeZone: TIMEZONE,
   day: "2-digit",
   month: "short",
@@ -10,7 +10,7 @@ const dateTimeFmt = new Intl.DateTimeFormat("en-GB", {
   minute: "2-digit",
 });
 
-const dateFmt = new Intl.DateTimeFormat("en-GB", {
+const dateFmt = new Intl.DateTimeFormat("vi-VN", {
   timeZone: TIMEZONE,
   day: "2-digit",
   month: "short",

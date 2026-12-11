@@ -58,7 +58,7 @@ function PhonePreview({ platform, caption, ytTitle, video, progress }: { platfor
         {video ? (
           <VideoThumb video={video} progress={progress} size="normal" className="!absolute inset-0 !aspect-auto h-full" />
         ) : (
-          <div className="flex h-full items-center justify-center text-xs text-slate-400">Choose a video</div>
+          <div className="flex h-full items-center justify-center text-xs text-slate-400">Chọn một video</div>
         )}
         {platform && (
           <div className="absolute left-3 top-3 flex items-center gap-1.5 rounded-full bg-white/90 px-2 py-1 text-[11px] font-semibold">
@@ -72,7 +72,7 @@ function PhonePreview({ platform, caption, ytTitle, video, progress }: { platfor
         <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent p-3 pt-10 text-white">
           <div className="text-xs font-semibold">@gu.team</div>
           {platform === "youtube" && ytTitle && <div className="mt-1 line-clamp-2 text-xs font-semibold">{ytTitle}</div>}
-          <div className="mt-1 line-clamp-4 whitespace-pre-wrap text-[11px] leading-snug text-white/90">{caption || "Your caption appears here…"}</div>
+          <div className="mt-1 line-clamp-4 whitespace-pre-wrap text-[11px] leading-snug text-white/90">{caption || "Chú thích của bạn sẽ hiện ở đây…"}</div>
         </div>
       </div>
     </div>
@@ -96,7 +96,7 @@ export function Composer() {
   const [libraryVideoId, setLibraryVideoId] = useState<string | null>(initialLibraryVideo);
   const [saveToLibrary, setSaveToLibrary] = useState(true);
   // Composer uploads stay "pending" until the post decides whether they're kept (saveToLibrary).
-  const { jobs, uploadFile, importFromDrive, dismiss } = useIngestJobs({ saveToLibrary: false, onError: (m) => notify(m, "error") });
+  const { jobs, uploadFile, importDriveFile, dismiss } = useIngestJobs({ saveToLibrary: false, onError: (m) => notify(m, "error") });
   const [details, setDetails] = useState<VideoDetails>(EMPTY_DETAILS);
   // Every platform is selected by default.
   const [platforms, setPlatforms] = useState<Platform[]>([...PLATFORMS]);
@@ -134,20 +134,20 @@ export function Composer() {
   const scheduledAtIso = when === "schedule" && scheduleLocal ? `${scheduleLocal}:00${UTC_OFFSET}` : null;
   const scheduleError = useMemo(() => {
     if (when !== "schedule") return null;
-    if (!scheduledAtIso) return "Pick a date and time";
+    if (!scheduledAtIso) return "Chọn ngày và giờ";
     const t = new Date(scheduledAtIso).getTime();
-    if (t <= now) return "Must be in the future";
+    if (t <= now) return "Phải là thời điểm trong tương lai";
     const maxDays = config?.maxScheduleDays ?? 6;
-    if (t > now + maxDays * 86_400_000) return `Must be within ${maxDays} days`;
+    if (t > now + maxDays * 86_400_000) return `Phải trong vòng ${maxDays} ngày tới`;
     return null;
   }, [when, scheduledAtIso, now, config?.maxScheduleDays]);
 
   const errors: string[] = [];
-  if (job?.phase === "transferring") errors.push(job.source === "drive" ? "Wait for the Drive copy to finish" : "Wait for the upload to finish");
-  else if (!selectedVideo) errors.push("Choose a video");
-  if (platforms.length === 0) errors.push("Choose at least one platform");
-  if (!caption.trim()) errors.push("Write a default caption");
-  if (platforms.includes("youtube") && !ytTitle.trim()) errors.push("YouTube needs a title");
+  if (job?.phase === "transferring") errors.push(job.source === "drive" ? "Chờ sao chép từ Drive xong" : "Chờ tải lên xong");
+  else if (!selectedVideo) errors.push("Chọn một video");
+  if (platforms.length === 0) errors.push("Chọn ít nhất một nền tảng");
+  if (!caption.trim()) errors.push("Viết chú thích mặc định");
+  if (platforms.includes("youtube") && !ytTitle.trim()) errors.push("YouTube cần có tiêu đề");
   if (scheduleError) errors.push(scheduleError);
 
   const togglePlatform = (p: Platform) => setPlatforms((ps) => (ps.includes(p) ? ps.filter((x) => x !== p) : PLATFORMS.filter((x) => ps.includes(x) || x === p)));
@@ -169,11 +169,11 @@ export function Composer() {
     };
     try {
       const post = await apiFetch<Post>("/api/posts", { body });
-      if (post.status === "failed") notify(post.error ?? "Posting failed", "error");
-      else notify(post.status === "scheduled" ? "Post scheduled" : "Sent to Upload-Post. Publishing now…");
+      if (post.status === "failed") notify(post.error ?? "Đăng thất bại", "error");
+      else notify(post.status === "scheduled" ? "Đã lên lịch bài đăng" : "Đã gửi tới Upload-Post. Đang đăng…");
       router.push(`/posts/${post.id}`);
     } catch (err) {
-      notify(err instanceof Error ? err.message : "Couldn't create the post", "error");
+      notify(err instanceof Error ? err.message : "Không tạo được bài đăng", "error");
       setSubmitting(false);
     }
   };
@@ -186,7 +186,7 @@ export function Composer() {
 
   return (
     <>
-      <PageHeader title="New post" subtitle="Pick a video, write captions, and publish to TikTok, Instagram, YouTube and Facebook in one go." />
+      <PageHeader title="Bài đăng mới" subtitle="Chọn video, viết chú thích và đăng lên TikTok, Instagram, YouTube và Facebook cùng lúc." />
 
       <div className="grid gap-6 xl:grid-cols-[1fr_340px]">
         <div className="space-y-5">
@@ -200,7 +200,7 @@ export function Composer() {
               details={details}
               onDetailsChange={setDetails}
               onUpload={(file) => uploadFile(file, { name: details.name.trim(), episode: details.episode.trim() })}
-              onPickFromDrive={() => importFromDrive({ name: details.name.trim(), episode: details.episode.trim() })}
+              onImportDrive={(picked) => void importDriveFile(picked, { name: details.name.trim(), episode: details.episode.trim() })}
               onChooseAgain={() => job && dismiss(job.key)}
               libraryVideos={libraryVideos}
               libraryVideoId={libraryVideoId}
@@ -208,7 +208,7 @@ export function Composer() {
             />
           </Section>
 
-          <Section step={2} title="Platforms" aside={config && <span className="text-xs text-slate-500">Upload-Post profile: {config.uploadPostUser}</span>}>
+          <Section step={2} title="Nền tảng" aside={config && <span className="text-xs text-slate-500">Hồ sơ Upload-Post: {config.uploadPostUser}</span>}>
             <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
               {PLATFORMS.map((p) => {
                 const on = platforms.includes(p);
@@ -234,19 +234,19 @@ export function Composer() {
             </div>
             {platforms.includes("tiktok") && tiktokToday >= TIKTOK_DAILY_LIMIT - 3 && (
               <Alert severity="warning" className="!mt-4">
-                {tiktokToday} TikTok posts today. Upload-Post allows about {TIKTOK_DAILY_LIMIT} per account per day.
+                Hôm nay đã có {tiktokToday} bài đăng TikTok. Upload-Post cho phép khoảng {TIKTOK_DAILY_LIMIT} bài mỗi tài khoản mỗi ngày.
               </Alert>
             )}
             {platforms.includes("instagram") && (
               <Typography variant="caption" color="text.secondary" component="p" className="!mt-3">
-                Instagram needs a Business or Creator account. Facebook posts go to the linked Page.
+                Instagram cần tài khoản Business hoặc Creator. Bài đăng Facebook sẽ lên Trang đã liên kết.
               </Typography>
             )}
           </Section>
 
-          <Section step={3} title="Caption">
+          <Section step={3} title="Chú thích">
             <Tabs value={tab} onChange={(_, v) => setCaptionTab(v)} variant="scrollable" className="mb-3 border-b border-slate-100">
-              <Tab value="default" label="Default" />
+              <Tab value="default" label="Mặc định" />
               {platforms.map((p) => (
                 <Tab
                   key={p}
@@ -280,7 +280,7 @@ export function Composer() {
                     }
                   />
                 }
-                label={`Use a different caption on ${platformMeta[tab].label}`}
+                label={`Dùng chú thích riêng cho ${platformMeta[tab].label}`}
               />
             )}
 
@@ -288,13 +288,13 @@ export function Composer() {
               multiline
               minRows={4}
               fullWidth
-              placeholder="Write a caption. Add #hashtags and emoji 🍜"
+              placeholder="Viết chú thích. Thêm #hashtag và emoji 🍜"
               value={captionValue}
               disabled={tabUsesDefault}
               onChange={(e) => (tab === "default" ? setCaptionDraft(e.target.value) : setCustom((c) => ({ ...c, [tab]: e.target.value })))}
               helperText={
                 tabUsesDefault
-                  ? "Uses the default caption. Platforms flag duplicate content, so a tailored caption is recommended."
+                  ? "Đang dùng chú thích mặc định. Các nền tảng có thể đánh dấu nội dung trùng lặp, nên dùng chú thích riêng."
                   : `${captionValue.length} / ${captionLimit.toLocaleString()}`
               }
               error={captionValue.length > captionLimit}
@@ -302,19 +302,19 @@ export function Composer() {
           </Section>
 
           {(platforms.includes("youtube") || platforms.includes("tiktok")) && (
-            <Section step={4} title="Platform options">
+            <Section step={4} title="Tuỳ chọn nền tảng">
               <div className="space-y-5">
                 {platforms.includes("youtube") && (
                   <div className="space-y-3">
                     <div className="flex items-center gap-2 text-sm font-semibold">
                       <PlatformIcon platform="youtube" fontSize="small" /> YouTube
                     </div>
-                    <TextField label="Title" required fullWidth value={ytTitle} onChange={(e) => setYtTitleDraft(e.target.value)} slotProps={{ htmlInput: { maxLength: 100 } }} helperText={`${ytTitle.length} / 100${ytTitleDraft === null && ytTitle ? " · default: Name | Episode" : ""}`} />
-                    <TextField label="Description" fullWidth multiline minRows={2} value={ytDescription} onChange={(e) => setYtDescription(e.target.value)} />
-                    <TextField select label="Privacy" value={ytPrivacy} onChange={(e) => setYtPrivacy(e.target.value as YouTubePrivacy)} className="w-48">
-                      <MenuItem value="public">Public</MenuItem>
-                      <MenuItem value="unlisted">Unlisted</MenuItem>
-                      <MenuItem value="private">Private</MenuItem>
+                    <TextField label="Tiêu đề" required fullWidth value={ytTitle} onChange={(e) => setYtTitleDraft(e.target.value)} slotProps={{ htmlInput: { maxLength: 100 } }} helperText={`${ytTitle.length} / 100${ytTitleDraft === null && ytTitle ? " · mặc định: Tên phim | Tập" : ""}`} />
+                    <TextField label="Mô tả" fullWidth multiline minRows={2} value={ytDescription} onChange={(e) => setYtDescription(e.target.value)} />
+                    <TextField select label="Quyền riêng tư" value={ytPrivacy} onChange={(e) => setYtPrivacy(e.target.value as YouTubePrivacy)} className="w-48">
+                      <MenuItem value="public">Công khai</MenuItem>
+                      <MenuItem value="unlisted">Không công khai</MenuItem>
+                      <MenuItem value="private">Riêng tư</MenuItem>
                     </TextField>
                   </div>
                 )}
@@ -323,12 +323,12 @@ export function Composer() {
                     <div className="flex items-center gap-2 text-sm font-semibold">
                       <PlatformIcon platform="tiktok" fontSize="small" /> TikTok
                     </div>
-                    <TextField select label="Who can view" value={ttPrivacy} onChange={(e) => setTtPrivacy(e.target.value as TikTokPrivacy | "default")} className="w-64">
-                      <MenuItem value="default">Account default</MenuItem>
-                      <MenuItem value="PUBLIC_TO_EVERYONE">Everyone</MenuItem>
-                      <MenuItem value="MUTUAL_FOLLOW_FRIENDS">Friends</MenuItem>
-                      <MenuItem value="FOLLOWER_OF_CREATOR">Followers</MenuItem>
-                      <MenuItem value="SELF_ONLY">Only me</MenuItem>
+                    <TextField select label="Ai có thể xem" value={ttPrivacy} onChange={(e) => setTtPrivacy(e.target.value as TikTokPrivacy | "default")} className="w-64">
+                      <MenuItem value="default">Mặc định của tài khoản</MenuItem>
+                      <MenuItem value="PUBLIC_TO_EVERYONE">Mọi người</MenuItem>
+                      <MenuItem value="MUTUAL_FOLLOW_FRIENDS">Bạn bè</MenuItem>
+                      <MenuItem value="FOLLOWER_OF_CREATOR">Người theo dõi</MenuItem>
+                      <MenuItem value="SELF_ONLY">Chỉ mình tôi</MenuItem>
                     </TextField>
                   </div>
                 )}
@@ -336,20 +336,20 @@ export function Composer() {
             </Section>
           )}
 
-          <Section step={platforms.includes("youtube") || platforms.includes("tiktok") ? 5 : 4} title="When">
+          <Section step={platforms.includes("youtube") || platforms.includes("tiktok") ? 5 : 4} title="Thời gian">
             <ToggleButtonGroup exclusive value={when} onChange={(_, v) => v && setWhen(v)} size="small" className="mb-4">
               <ToggleButton value="now" className="!px-4">
-                <BoltIcon fontSize="small" className="mr-1" /> Post now
+                <BoltIcon fontSize="small" className="mr-1" /> Đăng ngay
               </ToggleButton>
               <ToggleButton value="schedule" className="!px-4">
-                <EventOutlinedIcon fontSize="small" className="mr-1" /> Schedule
+                <EventOutlinedIcon fontSize="small" className="mr-1" /> Lên lịch
               </ToggleButton>
             </ToggleButtonGroup>
             {when === "schedule" && (
               <div className="flex flex-wrap items-start gap-3">
                 <TextField
                   type="datetime-local"
-                  label="Publish at"
+                  label="Đăng lúc"
                   value={scheduleLocal}
                   onChange={(e) => {
                     setScheduleLocal(e.target.value);
@@ -359,7 +359,7 @@ export function Composer() {
                   helperText={scheduleLocal && scheduleError ? scheduleError : " "}
                   slotProps={{ inputLabel: { shrink: true } }}
                 />
-                <TextField label="Timezone" value={config?.timezone ?? ""} disabled className="w-52" />
+                <TextField label="Múi giờ" value={config?.timezone ?? ""} disabled className="w-52" />
               </div>
             )}
           </Section>
@@ -368,7 +368,7 @@ export function Composer() {
         <div className="space-y-4 xl:sticky xl:top-24 xl:self-start">
           <Card className="p-5">
             <div className="mb-4 flex items-center justify-between">
-              <Typography variant="subtitle1">Preview</Typography>
+              <Typography variant="subtitle1">Xem trước</Typography>
               <div className="flex gap-1">
                 {platforms.map((p) => (
                   <button
@@ -376,7 +376,7 @@ export function Composer() {
                     type="button"
                     onClick={() => setPreviewPlatform(p)}
                     className={`flex h-8 w-8 items-center justify-center rounded-lg border ${activePreview === p ? "border-indigo-500 bg-indigo-50" : "border-slate-200"}`}
-                    aria-label={`Preview ${platformMeta[p].label}`}
+                    aria-label={`Xem trước ${platformMeta[p].label}`}
                   >
                     <PlatformIcon platform={p} sx={{ fontSize: 16 }} />
                   </button>
@@ -397,7 +397,7 @@ export function Composer() {
               </ul>
             ) : (
               <p className="mb-4 text-sm text-slate-600">
-                Ready to {when === "now" ? "publish" : "schedule"} on <b>{platforms.map((p) => platformMeta[p].label).join(", ")}</b>.
+                Sẵn sàng {when === "now" ? "đăng" : "lên lịch"} lên <b>{platforms.map((p) => platformMeta[p].label).join(", ")}</b>.
               </p>
             )}
             <Button
@@ -408,7 +408,7 @@ export function Composer() {
               onClick={submit}
               startIcon={submitting ? <CircularProgress size={18} color="inherit" /> : when === "now" ? <BoltIcon /> : <EventOutlinedIcon />}
             >
-              {submitting ? "Submitting…" : when === "now" ? "Post now" : "Schedule post"}
+              {submitting ? "Đang gửi…" : when === "now" ? "Đăng ngay" : "Lên lịch đăng"}
             </Button>
           </Card>
         </div>

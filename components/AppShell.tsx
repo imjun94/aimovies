@@ -24,11 +24,11 @@ import { signOutSession } from "@/lib/auth/client";
 import { useConfig } from "@/lib/client/api";
 
 const NAV = [
-  { href: "/library", label: "Library", Icon: VideoLibraryOutlinedIcon },
-  { href: "/compose", label: "New post", Icon: AddCircleOutlineIcon },
-  { href: "/posts", label: "Posts", Icon: HistoryIcon },
-  { href: "/archive", label: "Drive archive", Icon: AddToDriveIcon },
-  { href: "/settings", label: "Settings", Icon: SettingsOutlinedIcon },
+  { href: "/library", label: "Thư viện", Icon: VideoLibraryOutlinedIcon },
+  { href: "/compose", label: "Bài đăng mới", Icon: AddCircleOutlineIcon },
+  { href: "/posts", label: "Bài đăng", Icon: HistoryIcon },
+  { href: "/archive", label: "Kho Drive", Icon: AddToDriveIcon },
+  { href: "/settings", label: "Cài đặt", Icon: SettingsOutlinedIcon },
 ];
 
 const SIDEBAR_WIDTH = 248;
@@ -87,7 +87,7 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
       </Suspense>
       <div className="mt-auto space-y-3 p-4">
         <div className="rounded-xl bg-white/5 p-3 text-xs text-slate-300">
-          <div className="mb-1 font-semibold text-white">Upload-Post profile</div>
+          <div className="mb-1 font-semibold text-white">Hồ sơ Upload-Post</div>
           <div className="font-mono">{config?.uploadPostUser ?? "…"}</div>
         </div>
       </div>
@@ -136,7 +136,7 @@ function UserMenu() {
           <ListItemIcon>
             <LogoutIcon fontSize="small" />
           </ListItemIcon>
-          {signingOut ? "Signing out…" : "Sign out"}
+          {signingOut ? "Đang đăng xuất…" : "Đăng xuất"}
         </MenuItem>
       </Menu>
     </>
@@ -158,7 +158,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-10 flex h-16 items-center gap-3 border-b border-slate-200 bg-white/80 px-4 backdrop-blur sm:px-6">
-          <IconButton className="lg:!hidden" onClick={() => setMobileOpen(true)} aria-label="Open navigation">
+          <IconButton className="lg:!hidden" onClick={() => setMobileOpen(true)} aria-label="Mở menu điều hướng">
             <MenuIcon />
           </IconButton>
           <div className="ml-auto">

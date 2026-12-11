@@ -7,7 +7,7 @@ type Ctx = RouteContext<"/api/videos/[id]">;
 
 export const GET = withUser(async (_request, _user, ctx: Ctx) => {
   const video = await getVideo((await ctx.params).id);
-  if (!video) throw new ApiError(404, "Video not found.");
+  if (!video) throw new ApiError(404, "Không tìm thấy video.");
   return NextResponse.json(video);
 });
 

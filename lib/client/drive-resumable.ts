@@ -44,7 +44,7 @@ export async function uploadResumable(url: string, file: File, onProgress: (perc
       // Drive has every byte but hasn't finished the file yet: ask once more.
       const status = await put(url, null, `bytes */${total}`);
       if (status.status === 200 || status.status === 201) return;
-      throw new UploadError("Google Drive didn't finish the upload. Try again.");
+      throw new UploadError("Google Drive chưa hoàn tất việc tải lên. Vui lòng thử lại.");
     }
     const end = Math.min(offset + CHUNK_BYTES, total);
     let result: ChunkResult | null = null;
@@ -60,11 +60,11 @@ export async function uploadResumable(url: string, file: File, onProgress: (perc
       failures = 0;
       continue;
     }
-    if (result && (result.status === 404 || result.status === 410)) throw new UploadError("The upload session expired. Upload the video again.");
-    if (result && result.status < 500 && result.status !== 429 && result.status !== 408) throw new UploadError(`Google Drive rejected the upload (HTTP ${result.status}).`);
+    if (result && (result.status === 404 || result.status === 410)) throw new UploadError("Phiên tải lên đã hết hạn. Hãy tải video lên lại.");
+    if (result && result.status < 500 && result.status !== 429 && result.status !== 408) throw new UploadError(`Google Drive từ chối tệp tải lên (HTTP ${result.status}).`);
 
     // Network error or a temporary Drive error: wait, then resume from what Drive stored.
-    if (++failures > MAX_RETRIES) throw new UploadError("Upload to Google Drive failed. Check your connection and try again.");
+    if (++failures > MAX_RETRIES) throw new UploadError("Tải lên Google Drive thất bại. Kiểm tra kết nối mạng rồi thử lại.");
     await sleep(Math.min(30_000, 1000 * 2 ** failures));
     try {
       const status = await put(url, null, `bytes */${total}`);

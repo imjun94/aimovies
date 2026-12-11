@@ -24,10 +24,16 @@ import { failedPlatforms, OPEN_POST_STATUSES } from "@/lib/status";
 import type { Platform, Post, PostTarget } from "@/lib/types";
 
 const TIKTOK_PRIVACY_LABEL: Record<string, string> = {
-  PUBLIC_TO_EVERYONE: "Everyone",
-  MUTUAL_FOLLOW_FRIENDS: "Friends",
-  FOLLOWER_OF_CREATOR: "Followers",
-  SELF_ONLY: "Only me",
+  PUBLIC_TO_EVERYONE: "Mọi người",
+  MUTUAL_FOLLOW_FRIENDS: "Bạn bè",
+  FOLLOWER_OF_CREATOR: "Người theo dõi",
+  SELF_ONLY: "Chỉ mình tôi",
+};
+
+const YOUTUBE_PRIVACY_LABEL: Record<string, string> = {
+  public: "Công khai",
+  unlisted: "Không công khai",
+  private: "Riêng tư",
 };
 
 function KV({ rows }: { rows: [string, ReactNode][] }) {
@@ -69,10 +75,10 @@ export function PostDetail() {
       else {
         const post = await apiFetch<Post>(`/api/posts/${postId}/retry`, { method: "POST" });
         await mutate();
-        notify(post.error ? post.error : "Retrying the failed platforms", post.error ? "error" : "info");
+        notify(post.error ? post.error : "Đang thử lại các nền tảng thất bại", post.error ? "error" : "info");
       }
     } catch (err) {
-      notify(err instanceof Error ? err.message : "Request failed", "error");
+      notify(err instanceof Error ? err.message : "Yêu cầu thất bại", "error");
     } finally {
       setBusy(null);
     }
@@ -85,11 +91,11 @@ export function PostDetail() {
     return (
       <EmptyState
         icon={<ArrowBackIcon sx={{ fontSize: 40 }} />}
-        title="Post not found"
+        title="Không tìm thấy bài đăng"
         description={error?.message}
         action={
           <Button component={Link} href="/posts" variant="outlined">
-            Back to posts
+            Quay lại danh sách bài đăng
           </Button>
         }
       />
@@ -106,7 +112,7 @@ export function PostDetail() {
       <PageHeader
         breadcrumb={
           <Link href="/posts" className="inline-flex items-center gap-1 text-sm text-slate-500 hover:text-indigo-600">
-            <ArrowBackIcon sx={{ fontSize: 16 }} /> Posts
+            <ArrowBackIcon sx={{ fontSize: 16 }} /> Bài đăng
           </Link>
         }
         title={
@@ -115,7 +121,7 @@ export function PostDetail() {
             <PostStatusChip status={post.status} size="medium" />
           </span>
         }
-        subtitle={`Created by ${post.createdByName} · ${formatDateTime(post.createdAt)}`}
+        subtitle={`Tạo bởi ${post.createdByName} · ${formatDateTime(post.createdAt)}`}
         actions={
           <>
             <Button
@@ -124,7 +130,7 @@ export function PostDetail() {
               onClick={() => run("sync")}
               disabled={!open || busy !== null}
             >
-              Sync status
+              Đồng bộ trạng thái
             </Button>
             {failed.length > 0 && (
               <Button
@@ -134,7 +140,7 @@ export function PostDetail() {
                 onClick={() => run("retry")}
                 disabled={!canRetry || busy !== null}
               >
-                Retry {failed.length} failed
+                Thử lại {failed.length} nền tảng thất bại
               </Button>
             )}
           </>
@@ -143,7 +149,7 @@ export function PostDetail() {
 
       {post.status === "submitting" && (
         <Alert severity="info" className="!mb-4" icon={false}>
-          <div className="mb-2">Sending to Upload-Post…</div>
+          <div className="mb-2">Đang gửi tới Upload-Post…</div>
           <LinearProgress />
         </Alert>
       )}
@@ -154,12 +160,12 @@ export function PostDetail() {
       )}
       {failed.length > 0 && !canRetry && (
         <Alert severity="warning" className="!mb-4">
-          The video file was deleted from storage, so the failed platforms can&apos;t be retried.
+          File video đã bị xoá khỏi kho lưu trữ, nên không thể thử lại các nền tảng thất bại.
         </Alert>
       )}
       {post.status === "scheduled" && (
         <Alert severity="info" className="!mb-4" icon={false}>
-          Scheduled for <b>{formatDateTime(post.scheduledAt)}</b> ({post.timezone}). Upload-Post publishes it at that time.
+          Đã lên lịch lúc <b>{formatDateTime(post.scheduledAt)}</b> ({post.timezone}). Upload-Post sẽ đăng vào thời điểm đó.
         </Alert>
       )}
 
@@ -167,9 +173,9 @@ export function PostDetail() {
         <div className="space-y-6">
           <Card className="p-5">
             <div className="mb-4 flex items-center justify-between">
-              <Typography variant="subtitle1">Platforms</Typography>
+              <Typography variant="subtitle1">Nền tảng</Typography>
               <span className="text-sm text-slate-500">
-                {published} / {targets.length} published
+                Đã đăng {published} / {targets.length}
               </span>
             </div>
             <LinearProgress variant="determinate" value={(published / Math.max(targets.length, 1)) * 100} color="success" className="!mb-4 !h-1.5 !rounded-full" />
@@ -185,13 +191,13 @@ export function PostDetail() {
                         {platformMeta[p].label}
                         {t && <TargetStatusChip status={t.status} />}
                       </div>
-                      <div className="text-xs text-slate-500">Updated {formatDateTime(t?.updatedAt ?? null)}</div>
+                      <div className="text-xs text-slate-500">Cập nhật {formatDateTime(t?.updatedAt ?? null)}</div>
                       {t?.error && <div className="mt-1 text-xs text-red-600">{t.error}</div>}
                     </div>
                   </div>
                   {t?.postUrl && (
                     <Button size="small" endIcon={<OpenInNewIcon sx={{ fontSize: 14 }} />} href={t.postUrl} target="_blank" rel="noreferrer">
-                      Open post
+                      Mở bài đăng
                     </Button>
                   )}
                   {t?.status === "processing" && <LinearProgress className="w-24" />}
@@ -202,17 +208,17 @@ export function PostDetail() {
 
           <Card className="p-5">
             <Typography variant="subtitle1" className="!mb-4">
-              Content
+              Nội dung
             </Typography>
             <div className="space-y-4">
               <div>
-                <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">Default caption</div>
+                <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">Chú thích mặc định</div>
                 <p className="whitespace-pre-wrap rounded-lg bg-slate-50 p-3 text-sm">{post.caption}</p>
               </div>
               {(Object.entries(post.captions) as [Platform, string][]).map(([p, c]) => (
                 <div key={p}>
                   <div className="mb-1 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                    <PlatformIcon platform={p} sx={{ fontSize: 14 }} /> {platformMeta[p].label} caption
+                    <PlatformIcon platform={p} sx={{ fontSize: 14 }} /> Chú thích {platformMeta[p].label}
                   </div>
                   <p className="whitespace-pre-wrap rounded-lg bg-slate-50 p-3 text-sm">{c}</p>
                 </div>
@@ -220,13 +226,13 @@ export function PostDetail() {
               {post.youtube && (
                 <KV
                   rows={[
-                    ["YouTube title", post.youtube.title],
-                    ["Description", post.youtube.description || "—"],
-                    ["Privacy", <span key="p" className="capitalize">{post.youtube.privacyStatus}</span>],
+                    ["Tiêu đề YouTube", post.youtube.title],
+                    ["Mô tả", post.youtube.description || "—"],
+                    ["Quyền riêng tư", YOUTUBE_PRIVACY_LABEL[post.youtube.privacyStatus] ?? post.youtube.privacyStatus],
                   ]}
                 />
               )}
-              {post.tiktok && <KV rows={[["TikTok viewers", post.tiktok.privacyLevel ? TIKTOK_PRIVACY_LABEL[post.tiktok.privacyLevel] : "Account default"]]} />}
+              {post.tiktok && <KV rows={[["Người xem TikTok", post.tiktok.privacyLevel ? TIKTOK_PRIVACY_LABEL[post.tiktok.privacyLevel] : "Mặc định của tài khoản"]]} />}
             </div>
           </Card>
         </div>
@@ -242,7 +248,7 @@ export function PostDetail() {
                   {video.title}
                 </Link>
                 <div className="mt-1 text-xs text-slate-500">
-                  {video.fileDeleted ? "File deleted from storage" : video.retention === "library" ? "Saved in the library" : "Temporary: deleted once published"}
+                  {video.fileDeleted ? "File đã bị xoá khỏi kho lưu trữ" : video.retention === "library" ? "Đã lưu trong thư viện" : "Tạm thời: tự xoá sau khi đăng"}
                 </div>
               </div>
             </Card>
@@ -252,18 +258,18 @@ export function PostDetail() {
               Upload-Post
             </Typography>
             <div className="space-y-4">
-              {post.submissions.length === 0 && <p className="text-sm text-slate-500">Not submitted yet.</p>}
+              {post.submissions.length === 0 && <p className="text-sm text-slate-500">Chưa gửi.</p>}
               {post.submissions.map((sub, i) => (
                 <KV
                   key={sub.id}
                   rows={[
-                    [i === 0 ? "Request" : `Retry ${i}`, <code key="r" className="text-xs">{sub.requestId ?? sub.jobId ?? sub.id}</code>],
-                    ["Platforms", sub.platforms.map((p) => platformMeta[p].label).join(", ")],
-                    ["Submitted", formatDateTime(sub.submittedAt)],
+                    [i === 0 ? "Yêu cầu" : `Thử lại ${i}`, <code key="r" className="text-xs">{sub.requestId ?? sub.jobId ?? sub.id}</code>],
+                    ["Nền tảng", sub.platforms.map((p) => platformMeta[p].label).join(", ")],
+                    ["Đã gửi lúc", formatDateTime(sub.submittedAt)],
                   ]}
                 />
               ))}
-              <KV rows={[["Last checked", formatDateTime(post.lastCheckedAt)]]} />
+              <KV rows={[["Kiểm tra lần cuối", formatDateTime(post.lastCheckedAt)]]} />
             </div>
           </Card>
         </div>

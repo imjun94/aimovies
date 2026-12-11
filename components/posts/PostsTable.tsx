@@ -50,11 +50,11 @@ export function PostsTable({ posts, showVideo = true }: { posts: Post[]; showVid
         <TableHead>
           <TableRow>
             {showVideo && <TableCell>Video</TableCell>}
-            <TableCell>Caption</TableCell>
-            <TableCell>Platforms</TableCell>
-            <TableCell>Status</TableCell>
-            <TableCell>When</TableCell>
-            <TableCell>By</TableCell>
+            <TableCell>Chú thích</TableCell>
+            <TableCell>Nền tảng</TableCell>
+            <TableCell>Trạng thái</TableCell>
+            <TableCell>Thời gian</TableCell>
+            <TableCell>Người đăng</TableCell>
           </TableRow>
         </TableHead>
         <TableBody>
@@ -83,7 +83,7 @@ export function PostsTable({ posts, showVideo = true }: { posts: Post[]; showVid
                 <TableCell className="whitespace-nowrap text-sm">
                   {post.scheduledAt ? (
                     <span>
-                      <span className="block text-xs text-slate-500">Scheduled</span>
+                      <span className="block text-xs text-slate-500">Đã lên lịch</span>
                       {formatDateTime(post.scheduledAt)}
                     </span>
                   ) : (

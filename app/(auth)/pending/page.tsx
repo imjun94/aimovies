@@ -12,10 +12,10 @@ function SignedInAs() {
   const email = useSearchParams().get("email");
   return email ? (
     <>
-      You signed in as <b>{email}</b>, but this email
+      Bạn đã đăng nhập bằng <b>{email}</b>, nhưng email này
     </>
   ) : (
-    <>Your Google account</>
+    <>Tài khoản Google của bạn</>
   );
 }
 
@@ -37,16 +37,16 @@ export default function AccessPendingPage() {
           <HourglassTopIcon />
         </div>
         <Typography variant="h6" component="h1">
-          Access pending
+          Đang chờ cấp quyền
         </Typography>
         <Typography variant="body2" color="text.secondary" className="mt-2">
-          <Suspense fallback={<>Your Google account</>}>
+          <Suspense fallback={<>Tài khoản Google của bạn</>}>
             <SignedInAs />
           </Suspense>{" "}
-          isn&apos;t on the team allowlist. Ask an admin to add it, then sign in again.
+          chưa có trong danh sách được phép của team. Hãy nhờ quản trị viên thêm vào, rồi đăng nhập lại.
         </Typography>
         <Button onClick={switchAccount} disabled={busy} variant="outlined" className="!mt-6">
-          Use a different account
+          Dùng tài khoản khác
         </Button>
       </Paper>
     </div>

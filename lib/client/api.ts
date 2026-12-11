@@ -25,7 +25,7 @@ export async function apiFetch<T>(url: string, init?: { method?: string; body?: 
     // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- not in a component, no router here
     window.location.assign(`/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
   }
-  if (!res.ok) throw new ApiClientError(res.status, data.error ?? `Request failed (${res.status})`);
+  if (!res.ok) throw new ApiClientError(res.status, data.error ?? `Yêu cầu thất bại (${res.status})`);
   return data as T;
 }
 

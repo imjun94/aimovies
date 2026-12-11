@@ -30,7 +30,7 @@ export async function getVideo(id: string): Promise<Video | null> {
 
 export async function getVideoOrThrow(id: string): Promise<Video> {
   const video = await getVideo(id);
-  if (!video) throw new ApiError(404, "Video not found.");
+  if (!video) throw new ApiError(404, "Không tìm thấy video.");
   return video;
 }
 
@@ -91,13 +91,13 @@ export async function createUpload(user: SessionUser, input: UploadUrlInput): Pr
 export async function completeUpload(id: string): Promise<Video> {
   const video = await getVideoOrThrow(id);
   if (video.status === "ready") return video;
-  if (video.status !== "uploading") throw new ApiError(409, "This upload can't be completed.");
+  if (video.status !== "uploading") throw new ApiError(409, "Không thể hoàn tất lần tải lên này.");
 
   const head = await headObject(video.r2Key);
   const ref = videosCol().doc(id);
   if (!head) {
-    await ref.update({ status: "failed", error: "The upload didn't finish. Try again.", updatedAt: new Date() });
-    throw new ApiError(400, "The upload didn't finish. Try again.");
+    await ref.update({ status: "failed", error: "Tải lên chưa hoàn tất. Hãy thử lại.", updatedAt: new Date() });
+    throw new ApiError(400, "Tải lên chưa hoàn tất. Hãy thử lại.");
   }
   try {
     await assertUploadSize(head.sizeBytes);
@@ -114,7 +114,7 @@ export async function completeUpload(id: string): Promise<Video> {
 export async function importFromDrive(user: SessionUser, input: ImportDriveInput): Promise<Video> {
   const { accessToken } = await driveAccessToken(userDrive(user.uid));
   const meta = await getDriveFileMeta(input.fileId, accessToken);
-  if (meta.mimeType !== "video/mp4") throw new ApiError(400, `“${meta.name}” isn't an MP4 video. Only MP4 (H.264 + AAC) is supported.`);
+  if (meta.mimeType !== "video/mp4") throw new ApiError(400, `“${meta.name}” không phải video MP4. Chỉ hỗ trợ MP4 (H.264 + AAC).`);
   await assertUploadSize(meta.sizeBytes, meta.name);
 
   const ref = videosCol().doc();
@@ -136,7 +136,7 @@ export async function importFromDrive(user: SessionUser, input: ImportDriveInput
   try {
     await uploadStream(r2Key, await openDriveFileStream(meta.id, accessToken), "video/mp4");
   } catch (err) {
-    const message = err instanceof ApiError ? err.message : "Copying the file from Google Drive failed.";
+    const message = err instanceof ApiError ? err.message : "Sao chép file từ Google Drive thất bại.";
     await ref.update({ status: "failed", error: message, updatedAt: new Date() });
     if (!(err instanceof ApiError)) console.error(err);
     throw new ApiError(err instanceof ApiError ? err.status : 502, message);
@@ -162,9 +162,9 @@ export async function updateVideo(id: string, patch: VideoDetails & { tags: stri
 
   if (pathChanges) {
     // The browser/Drive transfer is writing to the current path right now.
-    if (video.status === "uploading" || video.status === "importing") throw new ApiError(409, "Wait for the upload to finish before renaming this video.");
+    if (video.status === "uploading" || video.status === "importing") throw new ApiError(409, "Hãy đợi tải lên xong rồi mới đổi tên video này.");
     // Scheduled and publishing posts hold a link to the current path.
-    if (await hasOpenPosts(id)) throw new ApiError(409, "This video has posts that are still scheduled or publishing. Rename it after they finish.");
+    if (await hasOpenPosts(id)) throw new ApiError(409, "Video này còn bài đăng đang lên lịch hoặc đang đăng. Hãy đổi tên sau khi chúng hoàn tất.");
     if (video.status === "ready") await copyObject(video.r2Key, r2Key);
   }
   await ref.update({
@@ -183,7 +183,7 @@ export async function updateVideo(id: string, patch: VideoDetails & { tags: stri
 /** Removes a Library video's file. The doc stays if posts reference it, so post history keeps its title. */
 export async function removeFromLibrary(id: string): Promise<void> {
   const video = await getVideoOrThrow(id);
-  if (await hasOpenPosts(id)) throw new ApiError(409, "This video has posts that are still scheduled or publishing. Try again after they finish.");
+  if (await hasOpenPosts(id)) throw new ApiError(409, "Video này còn bài đăng đang lên lịch hoặc đang đăng. Hãy thử lại sau khi chúng hoàn tất.");
   const posts = await postsCol().where("videoId", "==", id).limit(1).get();
   if (!video.fileDeleted) await deleteObject(video.r2Key);
   if (posts.empty) await videosCol().doc(id).delete();
@@ -192,7 +192,7 @@ export async function removeFromLibrary(id: string): Promise<void> {
 
 export async function getPlayUrl(id: string): Promise<string> {
   const video = await getVideoOrThrow(id);
-  if (video.status !== "ready" || video.fileDeleted) throw new ApiError(409, "This video file isn't available.");
+  if (video.status !== "ready" || video.fileDeleted) throw new ApiError(409, "File video này không còn khả dụng.");
   return presignDownload(video.r2Key, 60 * 60);
 }
 
@@ -220,7 +220,7 @@ export async function sweepStaleVideos(): Promise<{ removed: number; failed: num
   const inFlight = await videosCol().where("status", "in", ["uploading", "importing"]).get();
   for (const doc of inFlight.docs) {
     if (Date.parse(toVideo(doc).updatedAt) > cutoff) continue;
-    await doc.ref.update({ status: "failed", error: "The transfer didn't finish within 24 hours.", updatedAt: new Date() });
+    await doc.ref.update({ status: "failed", error: "Quá trình chuyển file không hoàn tất trong 24 giờ.", updatedAt: new Date() });
     failed++;
   }
   return { removed, failed };

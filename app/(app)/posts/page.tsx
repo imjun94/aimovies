@@ -76,7 +76,7 @@ export default function PostsPage() {
   return (
     <>
       <PageHeader
-        title="Posts"
+        title="Bài đăng"
         subtitle={
           <span className="inline-flex items-center gap-2">
             {live && (
@@ -85,12 +85,12 @@ export default function PostsPage() {
                 <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
               </span>
             )}
-            {live ? "Live status: publishing posts sync with Upload-Post every 30 s while this page is open." : "All posts are up to date."}
+            {live ? "Cập nhật trực tiếp: các bài đang đăng được đồng bộ với Upload-Post mỗi 30 giây khi trang này đang mở." : "Tất cả bài đăng đã được cập nhật."}
           </span>
         }
         actions={
           <Button variant="contained" startIcon={<SendOutlinedIcon />} component={Link} href="/compose">
-            New post
+            Bài đăng mới
           </Button>
         }
       />
@@ -99,11 +99,11 @@ export default function PostsPage() {
         <Tabs value={tab} onChange={(_, v) => setTab(v)} variant="scrollable" className="border-b border-slate-100 px-2">
           {(
             [
-              ["all", "All"],
-              ["open", "Processing"],
-              ["scheduled", "Scheduled"],
-              ["published", "Published"],
-              ["problems", "Needs attention"],
+              ["all", "Tất cả"],
+              ["open", "Đang xử lý"],
+              ["scheduled", "Đã lên lịch"],
+              ["published", "Đã đăng"],
+              ["problems", "Cần xử lý"],
             ] as [StatusTab, string][]
           ).map(([value, label]) => (
             <Tab
@@ -122,29 +122,29 @@ export default function PostsPage() {
         </Tabs>
         <div className="grid gap-3 p-3 sm:grid-cols-2 lg:grid-cols-5">
           <TextField
-            placeholder="Search caption or video"
+            placeholder="Tìm chú thích hoặc video"
             value={q}
             onChange={(e) => setQ(e.target.value)}
             slotProps={{ input: { startAdornment: <InputAdornment position="start"><SearchIcon fontSize="small" /></InputAdornment> } }}
           />
-          <TextField select label="Platform" value={platform} onChange={(e) => setPlatform(e.target.value as Platform | "all")}>
-            <MenuItem value="all">All platforms</MenuItem>
+          <TextField select label="Nền tảng" value={platform} onChange={(e) => setPlatform(e.target.value as Platform | "all")}>
+            <MenuItem value="all">Tất cả nền tảng</MenuItem>
             {PLATFORMS.map((p) => (
               <MenuItem key={p} value={p}>
                 {platformMeta[p].label}
               </MenuItem>
             ))}
           </TextField>
-          <TextField select label="Member" value={member} onChange={(e) => setMember(e.target.value)}>
-            <MenuItem value="all">Everyone</MenuItem>
+          <TextField select label="Thành viên" value={member} onChange={(e) => setMember(e.target.value)}>
+            <MenuItem value="all">Mọi người</MenuItem>
             {members.map(([uid, name]) => (
               <MenuItem key={uid} value={uid}>
                 {name}
               </MenuItem>
             ))}
           </TextField>
-          <TextField type="date" label="From" value={from} onChange={(e) => setFrom(e.target.value)} slotProps={{ inputLabel: { shrink: true } }} />
-          <TextField type="date" label="To" value={to} onChange={(e) => setTo(e.target.value)} slotProps={{ inputLabel: { shrink: true } }} />
+          <TextField type="date" label="Từ ngày" value={from} onChange={(e) => setFrom(e.target.value)} slotProps={{ inputLabel: { shrink: true } }} />
+          <TextField type="date" label="Đến ngày" value={to} onChange={(e) => setTo(e.target.value)} slotProps={{ inputLabel: { shrink: true } }} />
         </div>
       </div>
 
@@ -155,7 +155,7 @@ export default function PostsPage() {
       ) : filtered.length ? (
         <PostsTable posts={filtered} />
       ) : (
-        <EmptyState icon={<HistoryIcon sx={{ fontSize: 44 }} />} title="No posts here" description="Change the filters, or create a new post from the library." />
+        <EmptyState icon={<HistoryIcon sx={{ fontSize: 44 }} />} title="Không có bài đăng nào" description="Đổi bộ lọc, hoặc tạo bài đăng mới từ thư viện." />
       )}
     </>
   );

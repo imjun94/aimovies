@@ -20,8 +20,8 @@ export class ApiError extends Error {
 export function withUser<Ctx>(handler: (request: Request, user: SessionUser, ctx: Ctx) => Promise<Response>) {
   return async (request: Request, ctx: Ctx): Promise<Response> => {
     const session = await readSession();
-    if (session.status === "signed_out") return errorJson(401, "Sign in again.");
-    if (session.status === "not_allowed") return errorJson(403, "Your account is not on the allowlist.");
+    if (session.status === "signed_out") return errorJson(401, "Vui lòng đăng nhập lại.");
+    if (session.status === "not_allowed") return errorJson(403, "Tài khoản của bạn không có trong danh sách được phép.");
     return handleErrors(() => handler(request, session.user, ctx));
   };
 }
@@ -32,7 +32,7 @@ export async function handleErrors(fn: () => Promise<Response>): Promise<Respons
   } catch (err) {
     if (err instanceof ApiError) return errorJson(err.status, err.message);
     console.error(err);
-    return errorJson(500, "Something went wrong. Please try again.");
+    return errorJson(500, "Đã có lỗi xảy ra. Vui lòng thử lại.");
   }
 }
 

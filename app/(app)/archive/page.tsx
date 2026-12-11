@@ -47,7 +47,7 @@ export default function ArchivePage() {
 
   const { jobs, upload, dismiss } = useArchiveUploads({
     onDone: (video) => {
-      notify(video.inSheet ? `“${video.title}” is in Google Drive and the sheet` : `“${video.title}” is in Google Drive, but adding it to the sheet failed`, video.inSheet ? "success" : "warning");
+      notify(video.inSheet ? `“${video.title}” đã có trên Google Drive và trong sheet` : `“${video.title}” đã có trên Google Drive, nhưng chưa ghi được vào sheet`, video.inSheet ? "success" : "warning");
       void mutate();
     },
   });
@@ -62,22 +62,22 @@ export default function ArchivePage() {
   return (
     <>
       <PageHeader
-        title="Drive archive"
-        subtitle="Videos kept in the team's Google Drive. Every upload is logged in the Google Sheet, with its Video ID."
+        title="Kho Drive"
+        subtitle="Video được lưu trong Google Drive của team. Mỗi lần tải lên đều được ghi vào Google Sheet, kèm ID video."
         actions={
           <>
             {archive?.sheetUrl && (
               <Button variant="outlined" href={archive.sheetUrl} target="_blank" rel="noopener" startIcon={<TableChartOutlinedIcon />}>
-                Open sheet
+                Mở sheet
               </Button>
             )}
             {archive?.folderUrl && (
               <Button variant="outlined" href={archive.folderUrl} target="_blank" rel="noopener" startIcon={<FolderOutlinedIcon />}>
-                Open folder
+                Mở thư mục
               </Button>
             )}
             <Button variant="contained" startIcon={<CloudUploadOutlinedIcon />} onClick={() => setAdding(true)} disabled={!linked}>
-              Upload video
+              Tải video lên
             </Button>
           </>
         }
@@ -87,11 +87,11 @@ export default function ArchivePage() {
 
       {archiveError ? (
         <Alert severity="error" className="!mb-6">
-          Couldn&apos;t load the archive settings: {archiveError.message}
+          Không tải được thông tin Kho Drive: {archiveError.message}
         </Alert>
       ) : archive && !archive.available ? (
         <Alert severity="info" className="!mb-6">
-          Google Drive isn&apos;t configured on the server yet (GOOGLE_OAUTH_CLIENT_ID / _SECRET, TOKEN_ENCRYPTION_KEY).
+          Google Drive chưa được cấu hình trên server (GOOGLE_OAUTH_CLIENT_ID / _SECRET, TOKEN_ENCRYPTION_KEY).
         </Alert>
       ) : archive && !linked ? (
         <Alert
@@ -99,11 +99,11 @@ export default function ArchivePage() {
           className="!mb-6"
           action={
             <Button color="inherit" size="small" href={archiveConnectUrl("/archive")} startIcon={<AddToDriveIcon />}>
-              Link
+              Liên kết
             </Button>
           }
         >
-          Link the Google account that holds the team&apos;s videos. It&apos;s linked once for everyone; the app creates a “GU Team Videos” folder and log sheet in it.
+          Liên kết tài khoản Google chứa video của team. Chỉ cần liên kết một lần cho mọi người; app sẽ tạo thư mục “GU Team Videos” và sheet nhật ký trong đó.
         </Alert>
       ) : null}
 
@@ -118,7 +118,7 @@ export default function ArchivePage() {
       {(videos?.length ?? 0) > 0 && (
         <div className="mb-4 rounded-2xl border border-slate-200 bg-white p-3">
           <TextField
-            placeholder="Search name, episode or description"
+            placeholder="Tìm theo tên phim, tập hoặc mô tả"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             className="w-full md:w-96"
@@ -134,18 +134,18 @@ export default function ArchivePage() {
       ) : videos?.length === 0 ? (
         <EmptyState
           icon={<AddToDriveIcon sx={{ fontSize: 48 }} />}
-          title="No videos in the archive yet"
-          description="Upload a video with its name, episode and description. It goes to Google Drive and gets a row in the sheet."
+          title="Kho Drive chưa có video nào"
+          description="Tải video lên kèm tên phim, tập và mô tả. Video sẽ vào Google Drive và được ghi một dòng trong sheet."
           action={
             linked && (
               <Button variant="contained" startIcon={<CloudUploadOutlinedIcon />} onClick={() => setAdding(true)}>
-                Upload a video
+                Tải video lên
               </Button>
             )
           }
         />
       ) : filtered.length === 0 ? (
-        <EmptyState icon={<SearchIcon sx={{ fontSize: 48 }} />} title="No videos match" action={<Button onClick={() => setQuery("")}>Clear search</Button>} />
+        <EmptyState icon={<SearchIcon sx={{ fontSize: 48 }} />} title="Không có video phù hợp" action={<Button onClick={() => setQuery("")}>Xoá tìm kiếm</Button>} />
       ) : (
         <ArchiveTable videos={filtered} onChanged={() => void mutate()} />
       )}
@@ -167,14 +167,14 @@ function UploadRow({ job, onDismiss }: { job: ArchiveUploadJob; onDismiss: () =>
         {active && (
           <div className="mt-1.5 flex items-center gap-2">
             <LinearProgress className="flex-1" variant={job.phase === "finishing" ? "indeterminate" : "determinate"} value={job.progress} />
-            <span className="w-32 text-right text-xs text-slate-500">{job.phase === "finishing" ? "Adding to sheet…" : `${job.progress}% uploaded`}</span>
+            <span className="w-32 text-right text-xs text-slate-500">{job.phase === "finishing" ? "Đang ghi vào sheet…" : `Đã tải lên ${job.progress}%`}</span>
           </div>
         )}
-        {job.phase === "done" && <div className="text-xs text-slate-500">{job.video?.inSheet ? "In Google Drive · logged in the sheet" : "In Google Drive · not in the sheet yet"}</div>}
+        {job.phase === "done" && <div className="text-xs text-slate-500">{job.video?.inSheet ? "Đã có trên Google Drive · đã ghi vào sheet" : "Đã có trên Google Drive · chưa ghi vào sheet"}</div>}
         {job.phase === "failed" && <div className="text-xs text-red-600">{job.error}</div>}
       </div>
       {!active && (
-        <IconButton size="small" onClick={onDismiss} aria-label="Dismiss">
+        <IconButton size="small" onClick={onDismiss} aria-label="Đóng">
           <CloseIcon fontSize="small" />
         </IconButton>
       )}
@@ -195,7 +195,7 @@ function ArchiveTable({ videos, onChanged }: { videos: ArchiveVideo[]; onChanged
       notify(done);
       onChanged();
     } catch (err) {
-      notify(err instanceof Error ? err.message : "Something went wrong.", "error");
+      notify(err instanceof Error ? err.message : "Đã có lỗi xảy ra.", "error");
     } finally {
       setBusy(null);
     }
@@ -206,12 +206,12 @@ function ArchiveTable({ videos, onChanged }: { videos: ArchiveVideo[]; onChanged
       <Table size="small">
         <TableHead>
           <TableRow>
-            <TableCell>Name</TableCell>
-            <TableCell>Episode</TableCell>
-            <TableCell>Description</TableCell>
-            <TableCell align="right">Size</TableCell>
-            <TableCell>Uploaded</TableCell>
-            <TableCell>Status</TableCell>
+            <TableCell>Tên phim</TableCell>
+            <TableCell>Tập</TableCell>
+            <TableCell>Mô tả</TableCell>
+            <TableCell align="right">Dung lượng</TableCell>
+            <TableCell>Tải lên lúc</TableCell>
+            <TableCell>Trạng thái</TableCell>
             <TableCell />
           </TableRow>
         </TableHead>
@@ -237,29 +237,29 @@ function ArchiveTable({ videos, onChanged }: { videos: ArchiveVideo[]; onChanged
                 <TableCell>
                   {v.status === "ready" ? (
                     v.inSheet ? (
-                      <Chip size="small" color="success" variant="outlined" label="In Drive & sheet" />
+                      <Chip size="small" color="success" variant="outlined" label="Đã có trên Drive và sheet" />
                     ) : (
-                      <Button size="small" color="warning" disabled={busy === v.id} onClick={() => act(v.id, () => apiFetch(`/api/archive/videos/${v.id}/complete`, { method: "POST" }), "Added to the sheet.")}>
-                        Add to sheet
+                      <Button size="small" color="warning" disabled={busy === v.id} onClick={() => act(v.id, () => apiFetch(`/api/archive/videos/${v.id}/complete`, { method: "POST" }), "Đã thêm vào sheet.")}>
+                        Thêm vào sheet
                       </Button>
                     )
                   ) : interrupted ? (
-                    <Chip size="small" color="error" variant="outlined" label="Interrupted" />
+                    <Chip size="small" color="error" variant="outlined" label="Bị gián đoạn" />
                   ) : (
-                    <Chip size="small" color="info" variant="outlined" label="Uploading" />
+                    <Chip size="small" color="info" variant="outlined" label="Đang tải lên" />
                   )}
                 </TableCell>
                 <TableCell align="right" className="whitespace-nowrap">
                   {v.driveUrl && (
-                    <Tooltip title="Open in Google Drive">
+                    <Tooltip title="Mở trong Google Drive">
                       <IconButton size="small" href={v.driveUrl} target="_blank" rel="noopener">
                         <OpenInNewIcon fontSize="small" />
                       </IconButton>
                     </Tooltip>
                   )}
                   {interrupted && (
-                    <Tooltip title="Remove (nothing reached Drive)">
-                      <IconButton size="small" disabled={busy === v.id} onClick={() => act(v.id, () => apiFetch(`/api/archive/videos/${v.id}`, { method: "DELETE" }), "Removed.")}>
+                    <Tooltip title="Xoá (chưa có gì lên Drive)">
+                      <IconButton size="small" disabled={busy === v.id} onClick={() => act(v.id, () => apiFetch(`/api/archive/videos/${v.id}`, { method: "DELETE" }), "Đã xoá.")}>
                         <DeleteOutlineIcon fontSize="small" />
                       </IconButton>
                     </Tooltip>

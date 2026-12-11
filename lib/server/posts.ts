@@ -43,10 +43,10 @@ async function videoLinkFor(video: Video, scheduledAt: Date | null): Promise<str
 
 function assertScheduleAllowed(scheduledAt: Date | null) {
   if (!scheduledAt) return;
-  if (scheduledAt.getTime() < Date.now() + 60_000) throw new ApiError(400, "The schedule time must be at least a minute in the future.");
+  if (scheduledAt.getTime() < Date.now() + 60_000) throw new ApiError(400, "Thời gian lên lịch phải sau thời điểm hiện tại ít nhất một phút.");
   const days = maxScheduleDays();
   if (scheduledAt.getTime() > Date.now() + days * DAY_MS) {
-    throw new ApiError(400, `Posts can be scheduled at most ${days} days ahead.`);
+    throw new ApiError(400, `Chỉ lên lịch được tối đa ${days} ngày tới.`);
   }
 }
 
@@ -60,7 +60,7 @@ const target = (status: PostTarget["status"], submissionId: string | null, error
 
 export async function getPost(id: string): Promise<Post> {
   const snap = await postsCol().doc(id).get();
-  if (!snap.exists) throw new ApiError(404, "Post not found.");
+  if (!snap.exists) throw new ApiError(404, "Không tìm thấy bài đăng.");
   return fromSnapshot<Post>(snap);
 }
 
@@ -79,7 +79,7 @@ export async function listPosts(filter: { videoId?: string } = {}): Promise<Post
 /** Creates the post and submits it to Upload-Post in one request (architecture §6.4). */
 export async function createPost(user: SessionUser, input: CreatePostInput): Promise<Post> {
   const video = await getVideoOrThrow(input.videoId);
-  if (video.status !== "ready" || video.fileDeleted) throw new ApiError(409, "This video isn't available for posting.");
+  if (video.status !== "ready" || video.fileDeleted) throw new ApiError(409, "Video này không dùng để đăng được.");
   const scheduledAt = input.scheduledAt ? new Date(input.scheduledAt) : null;
   assertScheduleAllowed(scheduledAt);
   const videoUrl = await videoLinkFor(video, scheduledAt);
@@ -117,7 +117,7 @@ export async function createPost(user: SessionUser, input: CreatePostInput): Pro
     const submission: Submission = { id: submissionId, ...result, platforms: input.platforms, submittedAt: nowIso() };
     await ref.update({ status: scheduledAt ? "scheduled" : "submitted", submissions: [submission], updatedAt: new Date() });
   } catch (err) {
-    const message = err instanceof ApiError ? err.message : "Submitting to Upload-Post failed.";
+    const message = err instanceof ApiError ? err.message : "Gửi tới Upload-Post thất bại.";
     if (!(err instanceof ApiError)) console.error(err);
     const failed: Post["targets"] = {};
     for (const p of input.platforms) failed[p] = target("failed", null, message);
@@ -143,7 +143,7 @@ export async function syncPost(id: string): Promise<Post> {
         if (result) {
           if (result.status !== targets[p]!.status || result.postUrl !== targets[p]!.postUrl) targets[p] = { ...result, submissionId: submission.id, updatedAt: nowIso() };
         } else if (status.overall === "failed") {
-          targets[p] = target("failed", submission.id, status.message ?? "Upload-Post reported the upload as failed.");
+          targets[p] = target("failed", submission.id, status.message ?? "Upload-Post báo việc tải lên thất bại.");
         }
       }
     }
@@ -151,7 +151,7 @@ export async function syncPost(id: string): Promise<Post> {
     // Stop waiting on platforms that never resolved.
     const startedAt = Math.max(Date.parse(submission.submittedAt), post.scheduledAt ? Date.parse(post.scheduledAt) : 0);
     if (Date.now() - startedAt > STATUS_TIMEOUT_MS) {
-      for (const p of open) if (isOpenTarget(targets[p])) targets[p] = target("failed", submission.id, "Status timeout: no result from Upload-Post after 48 hours.");
+      for (const p of open) if (isOpenTarget(targets[p])) targets[p] = target("failed", submission.id, "Quá thời gian chờ: Upload-Post không trả kết quả sau 48 giờ.");
     }
   }
 
@@ -184,9 +184,9 @@ export async function syncOpenPosts({ staleAfterMs, limit }: { staleAfterMs: num
 export async function retryPost(id: string): Promise<Post> {
   const post = await getPost(id);
   const platforms = failedPlatforms(post);
-  if (platforms.length === 0) throw new ApiError(400, "Nothing to retry.");
+  if (platforms.length === 0) throw new ApiError(400, "Không có gì để thử lại.");
   const video = await getVideoOrThrow(post.videoId);
-  if (video.status !== "ready" || video.fileDeleted) throw new ApiError(409, "The video file was deleted, so this post can't be retried.");
+  if (video.status !== "ready" || video.fileDeleted) throw new ApiError(409, "File video đã bị xoá, nên không thể thử lại bài đăng này.");
 
   // Reuse the post id if no request was ever confirmed: Upload-Post's idempotency then prevents a duplicate.
   const submissionId = post.submissions.length === 0 ? post.id : `${post.id}-r${post.submissions.length}`;
@@ -207,7 +207,7 @@ export async function retryPost(id: string): Promise<Post> {
     const submission: Submission = { id: submissionId, ...result, platforms, submittedAt: nowIso() };
     await ref.update({ submissions: [...post.submissions, submission], status: deriveOverallStatus({ targets, scheduledAt: null }), updatedAt: new Date() });
   } catch (err) {
-    const message = err instanceof ApiError ? err.message : "Submitting to Upload-Post failed.";
+    const message = err instanceof ApiError ? err.message : "Gửi tới Upload-Post thất bại.";
     if (!(err instanceof ApiError)) console.error(err);
     for (const p of platforms) targets[p] = target("failed", null, message);
     await ref.update({ targets, status: deriveOverallStatus({ targets, scheduledAt: null }), error: message, updatedAt: new Date() });

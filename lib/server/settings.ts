@@ -35,6 +35,6 @@ export async function updateSettings(user: SessionUser, input: UpdateSettingsInp
 export async function assertUploadSize(sizeBytes: number, name?: string): Promise<void> {
   const { maxUploadBytes } = await getSettings();
   if (sizeBytes > maxUploadBytes) {
-    throw new ApiError(400, `${name ? `“${name}”` : "This video"} is ${formatBytes(sizeBytes)}, over the ${formatBytes(maxUploadBytes)} limit set in Settings.`);
+    throw new ApiError(400, `${name ? `“${name}”` : "Video này"} có dung lượng ${formatBytes(sizeBytes)}, vượt giới hạn ${formatBytes(maxUploadBytes)} đặt trong Cài đặt.`);
   }
 }

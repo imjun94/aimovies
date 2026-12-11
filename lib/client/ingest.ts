@@ -32,16 +32,16 @@ function putWithProgress(url: string, file: File, onProgress: (percent: number) 
     xhr.open("PUT", url);
     xhr.setRequestHeader("Content-Type", file.type);
     xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(Math.round((e.loaded / e.total) * 100));
-    xhr.onload = () => (xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new Error(`Upload to storage failed (HTTP ${xhr.status}).`)));
-    xhr.onerror = () => reject(new Error("Upload to storage failed. Check your connection, or the R2 bucket's CORS rule."));
+    xhr.onload = () => (xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new Error(`Tải lên kho lưu trữ thất bại (HTTP ${xhr.status}).`)));
+    xhr.onerror = () => reject(new Error("Tải lên kho lưu trữ thất bại. Hãy kiểm tra kết nối, hoặc quy tắc CORS của bucket R2."));
     xhr.send(file);
   });
 }
 
 /** Quick check before uploading; the server checks again against the limit in Settings. */
 export function validateVideoFile(file: File, maxBytes: number): string | null {
-  if (!(ALLOWED_VIDEO_TYPES as readonly string[]).includes(file.type)) return "Only MP4 (H.264 + AAC) videos are supported.";
-  if (file.size > maxBytes) return `“${file.name}” is ${formatBytes(file.size)}, over the ${formatBytes(maxBytes)} limit set in Settings.`;
+  if (!(ALLOWED_VIDEO_TYPES as readonly string[]).includes(file.type)) return "Chỉ hỗ trợ video MP4 (H.264 + AAC).";
+  if (file.size > maxBytes) return `“${file.name}” có dung lượng ${formatBytes(file.size)}, vượt giới hạn ${formatBytes(maxBytes)} đặt trong Cài đặt.`;
   return null;
 }
 
@@ -97,7 +97,7 @@ export function useIngestJobs({ saveToLibrary, onReady, onError }: { saveToLibra
         update(job.key, { phase: "ready", progress: 100, video });
         onReady?.(video);
       } catch (err) {
-        update(job.key, { phase: "failed", error: err instanceof Error ? err.message : "Upload failed." });
+        update(job.key, { phase: "failed", error: err instanceof Error ? err.message : "Tải lên thất bại." });
       }
     },
     [onReady, update],
@@ -112,24 +112,31 @@ export function useIngestJobs({ saveToLibrary, onReady, onError }: { saveToLibra
     [maxBytes, run, saveToLibrary],
   );
 
+  /** Copies a file already picked in the Drive picker. */
+  const importDriveFile = useCallback(
+    async (picked: PickedDriveFile, details: VideoDetails) => {
+      const job: IngestJob = { key: crypto.randomUUID(), name: formatVideoTitle(details.name, details.episode), source: "drive", phase: "transferring", progress: null, error: null, video: null };
+      await run(job, () => importPickedDriveFile(picked, details, saveToLibrary));
+    },
+    [run, saveToLibrary],
+  );
+
+  /** Opens the Drive picker, then imports the chosen file. */
   const importFromDrive = useCallback(
     async (details: VideoDetails) => {
       let picked: PickedDriveFile | null;
       try {
         picked = await pickDriveVideo();
       } catch (err) {
-        onError?.(err instanceof Error ? err.message : "Couldn't open Google Drive.");
+        onError?.(err instanceof Error ? err.message : "Không mở được Google Drive.");
         return;
       }
-      if (!picked) return;
-      const file = picked;
-      const job: IngestJob = { key: crypto.randomUUID(), name: formatVideoTitle(details.name, details.episode), source: "drive", phase: "transferring", progress: null, error: null, video: null };
-      await run(job, () => importPickedDriveFile(file, details, saveToLibrary));
+      if (picked) await importDriveFile(picked, details);
     },
-    [onError, run, saveToLibrary],
+    [importDriveFile, onError],
   );
 
   const dismiss = useCallback((key: string) => setJobs((js) => js.filter((j) => j.key !== key)), []);
 
-  return { jobs, uploadFile, importFromDrive, dismiss };
+  return { jobs, uploadFile, importDriveFile, importFromDrive, dismiss };
 }

@@ -54,9 +54,9 @@ function MetadataForm({ video, allTags, onSaved }: { video: Video; allTags: stri
     setSaving(true);
     try {
       onSaved(await apiFetch<Video>(`/api/videos/${video.id}`, { method: "PATCH", body: { ...trimmed, tags } }));
-      notify("Video updated");
+      notify("Đã cập nhật video");
     } catch (err) {
-      notify(err instanceof Error ? err.message : "Couldn't save", "error");
+      notify(err instanceof Error ? err.message : "Không lưu được", "error");
     } finally {
       setSaving(false);
     }
@@ -67,7 +67,7 @@ function MetadataForm({ video, allTags, onSaved }: { video: Video; allTags: stri
       <VideoDetailsFields value={details} onChange={setDetails} />
       {renamed && !video.fileDeleted && (
         <Typography variant="caption" color="text.secondary" component="p">
-          Saving moves the file to its new folder and name in storage. Posts already published aren&apos;t affected.
+          Khi lưu, file sẽ được chuyển sang thư mục và tên mới trong kho lưu trữ. Các bài đã đăng không bị ảnh hưởng.
         </Typography>
       )}
       <Autocomplete
@@ -82,7 +82,7 @@ function MetadataForm({ video, allTags, onSaved }: { video: Video; allTags: stri
             return <Chip key={key} size="small" label={`#${option}`} {...itemProps} />;
           })
         }
-        renderInput={(params) => <TextField {...params} label="Tags" placeholder="Add tag + Enter" />}
+        renderInput={(params) => <TextField {...params} label="Thẻ" placeholder="Nhập thẻ rồi nhấn Enter" />}
       />
       <div className="flex justify-end gap-2">
         <Button
@@ -92,10 +92,10 @@ function MetadataForm({ video, allTags, onSaved }: { video: Video; allTags: stri
             setTags(video.tags);
           }}
         >
-          Reset
+          Đặt lại
         </Button>
         <Button variant="contained" disabled={!dirty || !detailsComplete(details) || saving} onClick={save}>
-          Save
+          Lưu
         </Button>
       </div>
     </div>
@@ -116,11 +116,11 @@ export function VideoDetail() {
     return (
       <EmptyState
         icon={<ArrowBackIcon sx={{ fontSize: 40 }} />}
-        title="Video not found"
+        title="Không tìm thấy video"
         description={error.message}
         action={
           <Button component={Link} href="/library" variant="outlined">
-            Back to library
+            Quay lại thư viện
           </Button>
         }
       />
@@ -135,24 +135,24 @@ export function VideoDetail() {
     setDeleting(true);
     try {
       await apiFetch(`/api/videos/${video.id}`, { method: "DELETE" });
-      notify("Video deleted", "info");
+      notify("Đã xoá video", "info");
       router.push("/library");
     } catch (err) {
-      notify(err instanceof Error ? err.message : "Couldn't delete", "error");
+      notify(err instanceof Error ? err.message : "Không xoá được", "error");
       setDeleting(false);
       setConfirmDelete(false);
     }
   };
 
   const info: [string, ReactNode][] = [
-    ["Status", <VideoStatusChip key="s" status={video.status} />],
-    ["Stored", video.fileDeleted ? "File deleted" : inLibrary ? "Library (Cloudflare R2)" : "Temporary (deleted after posting)"],
-    ["Source", video.source === "drive" ? "Google Drive import" : "Uploaded from computer"],
-    ["Size", formatBytes(video.sizeBytes)],
-    ["Duration", formatDuration(video.durationSec)],
-    ["Added by", video.createdByName],
-    ["Added", formatDateTime(video.createdAt)],
-    ["Last posted", formatDateTime(video.lastPostedAt)],
+    ["Trạng thái", <VideoStatusChip key="s" status={video.status} />],
+    ["Lưu trữ", video.fileDeleted ? "Đã xoá file" : inLibrary ? "Thư viện (Cloudflare R2)" : "Tạm thời (xoá sau khi đăng)"],
+    ["Nguồn", video.source === "drive" ? "Nhập từ Google Drive" : "Tải lên từ máy tính"],
+    ["Dung lượng", formatBytes(video.sizeBytes)],
+    ["Thời lượng", formatDuration(video.durationSec)],
+    ["Người thêm", video.createdByName],
+    ["Ngày thêm", formatDateTime(video.createdAt)],
+    ["Đăng gần nhất", formatDateTime(video.lastPostedAt)],
   ];
 
   return (
@@ -160,19 +160,19 @@ export function VideoDetail() {
       <PageHeader
         breadcrumb={
           <Link href="/library" className="inline-flex items-center gap-1 text-sm text-slate-500 hover:text-indigo-600">
-            <ArrowBackIcon sx={{ fontSize: 16 }} /> Library
+            <ArrowBackIcon sx={{ fontSize: 16 }} /> Thư viện
           </Link>
         }
         title={video.title}
-        subtitle={`${video.postCount} post${video.postCount === 1 ? "" : "s"} used this video`}
+        subtitle={`${video.postCount} bài đăng đã dùng video này`}
         actions={
           inLibrary && (
             <>
               <Button color="error" variant="outlined" startIcon={<DeleteOutlineIcon />} onClick={() => setConfirmDelete(true)}>
-                Delete
+                Xoá
               </Button>
               <Button variant="contained" startIcon={<SendOutlinedIcon />} component={Link} href={`/compose?videoId=${video.id}`} disabled={video.status !== "ready"}>
-                Create post
+                Tạo bài đăng
               </Button>
             </>
           )
@@ -185,14 +185,14 @@ export function VideoDetail() {
             <Player video={video} />
           </Card>
           {video.status === "failed" && <Alert severity="error">{video.error}</Alert>}
-          {video.fileDeleted && <Alert severity="info">The file was removed from storage. Posts that already went live stay on each platform.</Alert>}
+          {video.fileDeleted && <Alert severity="info">File đã bị xoá khỏi kho lưu trữ. Các bài đã đăng vẫn còn trên từng nền tảng.</Alert>}
         </div>
 
         <div className="space-y-4">
           {inLibrary && (
             <Card className="p-5">
               <Typography variant="subtitle1" className="!mb-4">
-                Details
+                Thông tin
               </Typography>
               <MetadataForm key={video.updatedAt} video={video} allTags={allTags} onSaved={(v) => mutate(v, { revalidate: false })} />
             </Card>
@@ -211,28 +211,28 @@ export function VideoDetail() {
       </div>
 
       <Typography variant="h6" className="!mb-3 !mt-10">
-        Posts using this video
+        Bài đăng dùng video này
       </Typography>
       {posts?.length ? (
         <PostsTable posts={posts} showVideo={false} />
       ) : (
-        <EmptyState icon={<SendOutlinedIcon sx={{ fontSize: 40 }} />} title="Not posted yet" description="Create a post to publish this video to your linked accounts." />
+        <EmptyState icon={<SendOutlinedIcon sx={{ fontSize: 40 }} />} title="Chưa đăng lần nào" description="Tạo bài đăng để đăng video này lên các tài khoản đã liên kết." />
       )}
 
       <Dialog open={confirmDelete} onClose={() => !deleting && setConfirmDelete(false)}>
-        <DialogTitle>Delete this video?</DialogTitle>
+        <DialogTitle>Xoá video này?</DialogTitle>
         <DialogContent>
           <Typography variant="body2">
-            The file is removed from Cloudflare R2 and the video leaves the library. Posts already live stay on each platform. Videos with scheduled or
-            still-publishing posts can&apos;t be deleted.
+            File sẽ bị xoá khỏi Cloudflare R2 và video bị gỡ khỏi thư viện. Các bài đã đăng vẫn còn trên từng nền tảng. Không xoá được video còn bài
+            đăng đang lên lịch hoặc đang đăng.
           </Typography>
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setConfirmDelete(false)} disabled={deleting}>
-            Cancel
+            Huỷ
           </Button>
           <Button color="error" variant="contained" onClick={remove} disabled={deleting} startIcon={deleting ? <CircularProgress size={16} color="inherit" /> : undefined}>
-            Delete
+            Xoá
           </Button>
         </DialogActions>
       </Dialog>

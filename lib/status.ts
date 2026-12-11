@@ -3,26 +3,26 @@ import type { Post, PostStatus, PostTarget, Platform, TargetStatus, VideoStatus 
 type ChipColor = "default" | "primary" | "secondary" | "success" | "warning" | "error" | "info";
 
 export const postStatusMeta: Record<PostStatus, { label: string; color: ChipColor }> = {
-  submitting: { label: "Submitting", color: "info" },
-  submitted: { label: "Processing", color: "info" },
-  scheduled: { label: "Scheduled", color: "secondary" },
-  partially_published: { label: "Partially published", color: "warning" },
-  published: { label: "Published", color: "success" },
-  failed: { label: "Failed", color: "error" },
+  submitting: { label: "Đang gửi", color: "info" },
+  submitted: { label: "Đang xử lý", color: "info" },
+  scheduled: { label: "Đã lên lịch", color: "secondary" },
+  partially_published: { label: "Đăng một phần", color: "warning" },
+  published: { label: "Đã đăng", color: "success" },
+  failed: { label: "Thất bại", color: "error" },
 };
 
 export const targetStatusMeta: Record<TargetStatus, { label: string; color: ChipColor }> = {
-  pending: { label: "Pending", color: "default" },
-  processing: { label: "Processing", color: "info" },
-  published: { label: "Published", color: "success" },
-  failed: { label: "Failed", color: "error" },
+  pending: { label: "Đang chờ", color: "default" },
+  processing: { label: "Đang xử lý", color: "info" },
+  published: { label: "Đã đăng", color: "success" },
+  failed: { label: "Thất bại", color: "error" },
 };
 
 export const videoStatusMeta: Record<VideoStatus, { label: string; color: ChipColor }> = {
-  uploading: { label: "Uploading", color: "info" },
-  importing: { label: "Importing", color: "info" },
-  ready: { label: "Ready", color: "success" },
-  failed: { label: "Failed", color: "error" },
+  uploading: { label: "Đang tải lên", color: "info" },
+  importing: { label: "Đang nhập", color: "info" },
+  ready: { label: "Sẵn sàng", color: "success" },
+  failed: { label: "Thất bại", color: "error" },
 };
 
 /** Posts whose platforms are still publishing (or waiting for their schedule). */

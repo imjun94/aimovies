@@ -28,7 +28,7 @@ export default function SettingsPage() {
   useDriveLinkOutcome();
   return (
     <>
-      <PageHeader title="Settings" subtitle="Upload rules for the whole team, and the accounts you've linked." />
+      <PageHeader title="Cài đặt" subtitle="Quy định tải lên cho cả team, và các tài khoản bạn đã liên kết." />
       <div className="grid max-w-3xl gap-6">
         <UploadSettings />
         <ArchiveDrive />
@@ -46,7 +46,7 @@ function UploadSettings() {
   const [draft, setDraft] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
-  if (error) return <Alert severity="error">Couldn&apos;t load settings: {error.message}</Alert>;
+  if (error) return <Alert severity="error">Không tải được cài đặt: {error.message}</Alert>;
   if (!settings) return <Skeleton variant="rounded" height={200} />;
 
   const value = draft ?? toGb(settings.maxUploadBytes);
@@ -62,9 +62,9 @@ function UploadSettings() {
       await mutate("/api/settings", saved, { revalidate: false });
       await mutate("/api/config"); // the upload checks read the limit from config
       setDraft(null);
-      notify(`Upload limit set to ${toGb(saved.maxUploadBytes)} GB.`);
+      notify(`Đã đặt giới hạn tải lên là ${toGb(saved.maxUploadBytes)} GB.`);
     } catch (err) {
-      notify(err instanceof Error ? err.message : "Couldn't save settings.", "error");
+      notify(err instanceof Error ? err.message : "Không lưu được cài đặt.", "error");
     } finally {
       setSaving(false);
     }
@@ -73,29 +73,29 @@ function UploadSettings() {
   return (
     <Card className="p-5">
       <Typography variant="subtitle1" className="!font-semibold">
-        Uploads
+        Tải lên
       </Typography>
       <Typography variant="body2" color="text.secondary" className="!mb-4">
-        Applies to everyone, for uploads from a computer and imports from Google Drive.
+        Áp dụng cho mọi người, khi tải lên từ máy tính và khi nhập từ Google Drive.
       </Typography>
       <div className="flex flex-wrap items-start gap-3">
         <TextField
-          label="Max video size"
+          label="Dung lượng video tối đa"
           type="number"
           value={value}
           onChange={(e) => setDraft(e.target.value)}
           error={invalid}
-          helperText={invalid ? "Between 0.1 and 5 GB" : "0.1 – 5 GB (5 GB is the largest single upload Cloudflare R2 accepts)"}
+          helperText={invalid ? "Từ 0,1 đến 5 GB" : "0,1 – 5 GB (5 GB là mức tối đa cho một lần tải lên mà Cloudflare R2 chấp nhận)"}
           className="w-80"
           slotProps={{ htmlInput: { min: 0.1, max: 5, step: 0.1 }, input: { endAdornment: <InputAdornment position="end">GB</InputAdornment> } }}
         />
         <Button variant="contained" onClick={save} disabled={invalid || unchanged || saving} startIcon={saving ? <CircularProgress size={16} color="inherit" /> : undefined} className="!mt-2">
-          Save
+          Lưu
         </Button>
       </div>
       {settings.updatedAt && (
         <Typography variant="caption" color="text.secondary" component="p" className="!mt-2">
-          Last changed by {settings.updatedByName ?? "someone"} · {formatDateTime(settings.updatedAt)}
+          Thay đổi lần cuối bởi {settings.updatedByName ?? "một thành viên"} · {formatDateTime(settings.updatedAt)}
         </Typography>
       )}
     </Card>
@@ -112,9 +112,9 @@ function LinkedServices() {
     try {
       await apiFetch("/api/integrations/google-drive", { method: "DELETE" });
       await mutate();
-      notify("Google Drive unlinked.");
+      notify("Đã huỷ liên kết Google Drive.");
     } catch (err) {
-      notify(err instanceof Error ? err.message : "Couldn't unlink Google Drive.", "error");
+      notify(err instanceof Error ? err.message : "Không huỷ liên kết được Google Drive.", "error");
     } finally {
       setUnlinking(false);
     }
@@ -123,10 +123,10 @@ function LinkedServices() {
   return (
     <Card className="p-5">
       <Typography variant="subtitle1" className="!font-semibold">
-        Linked services
+        Dịch vụ đã liên kết
       </Typography>
       <Typography variant="body2" color="text.secondary" className="!mb-4">
-        Your own accounts. Only you can use what you link here.
+        Tài khoản riêng của bạn. Chỉ bạn dùng được những gì bạn liên kết ở đây.
       </Typography>
 
       <div className="flex flex-col gap-4 rounded-xl border border-slate-200 p-4 sm:flex-row sm:items-center">
@@ -134,29 +134,29 @@ function LinkedServices() {
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-sm font-semibold">Google Drive</span>
-            {data?.googleDrive && <Chip size="small" color="success" label="Linked" />}
+            {data?.googleDrive && <Chip size="small" color="success" label="Đã liên kết" />}
           </div>
           <Typography variant="body2" color="text.secondary">
             {data?.googleDrive
-              ? `${data.googleDrive.email || "Google account"} · linked ${formatDate(data.googleDrive.linkedAt)}`
-              : "Link once to pick videos from Drive without signing in each time. The app can open only the files you pick."}
+              ? `${data.googleDrive.email || "Tài khoản Google"} · liên kết ngày ${formatDate(data.googleDrive.linkedAt)}`
+              : "Liên kết một lần để chọn video từ Drive mà không phải đăng nhập mỗi lần. App chỉ mở được những file bạn chọn."}
           </Typography>
         </div>
         {error ? (
           <Typography variant="body2" color="error">
-            Couldn&apos;t load
+            Không tải được
           </Typography>
         ) : !data ? (
           <Skeleton variant="rounded" width={150} height={36} />
         ) : !data.googleDriveAvailable ? (
-          <Chip size="small" label="Not configured on the server" />
+          <Chip size="small" label="Chưa cấu hình trên server" />
         ) : data.googleDrive ? (
           <Button variant="outlined" color="error" onClick={unlink} disabled={unlinking} startIcon={unlinking ? <CircularProgress size={16} /> : <LinkOffIcon />}>
-            Unlink
+            Huỷ liên kết
           </Button>
         ) : (
           <Button variant="contained" href={driveConnectUrl("/settings")} startIcon={<AddToDriveIcon />}>
-            Link Google Drive
+            Liên kết Google Drive
           </Button>
         )}
       </div>
@@ -173,9 +173,9 @@ function ArchiveDrive() {
     setUnlinking(true);
     try {
       await mutate(await apiFetch<DriveArchive>("/api/archive", { method: "DELETE" }), { revalidate: false });
-      notify("Archive Drive unlinked. Its files, folder and sheet stay in that Google Drive.");
+      notify("Đã huỷ liên kết Kho Drive. File, thư mục và sheet vẫn nằm trong Google Drive đó.");
     } catch (err) {
-      notify(err instanceof Error ? err.message : "Couldn't unlink the archive Drive.", "error");
+      notify(err instanceof Error ? err.message : "Không huỷ liên kết được Kho Drive.", "error");
     } finally {
       setUnlinking(false);
     }
@@ -184,60 +184,60 @@ function ArchiveDrive() {
   return (
     <Card className="p-5">
       <Typography variant="subtitle1" className="!font-semibold">
-        Drive archive
+        Kho Drive
       </Typography>
       <Typography variant="body2" color="text.secondary" className="!mb-4">
-        One Google account for the whole team. The Drive archive page uploads videos into it and logs each one in a Google Sheet.
+        Một tài khoản Google dùng chung cho cả team. Trang Kho Drive tải video lên tài khoản này và ghi từng video vào một Google Sheet.
       </Typography>
 
       <div className="flex flex-col gap-4 rounded-xl border border-slate-200 p-4 sm:flex-row sm:items-center">
         <AddToDriveIcon className="text-slate-500" />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-sm font-semibold">Team Google Drive</span>
-            {data?.account && <Chip size="small" color="success" label="Linked" />}
+            <span className="text-sm font-semibold">Google Drive của team</span>
+            {data?.account && <Chip size="small" color="success" label="Đã liên kết" />}
           </div>
           <Typography variant="body2" color="text.secondary">
             {data?.account
-              ? `${data.account.email || "Google account"} · linked ${formatDate(data.account.linkedAt)}${data.account.linkedByName ? ` by ${data.account.linkedByName}` : ""}`
-              : "Link the account that should hold the videos, e.g. the one with the Google One storage plan. The app sees only the files it creates."}
+              ? `${data.account.email || "Tài khoản Google"} · liên kết ngày ${formatDate(data.account.linkedAt)}${data.account.linkedByName ? ` bởi ${data.account.linkedByName}` : ""}`
+              : "Liên kết tài khoản sẽ chứa video, ví dụ tài khoản có gói lưu trữ Google One. App chỉ thấy những file do nó tạo ra."}
           </Typography>
           {data?.account && (
             <div className="mt-1 flex flex-wrap gap-3 text-sm">
               {data.folderUrl && (
                 <a href={data.folderUrl} target="_blank" rel="noopener" className="text-brand hover:underline">
-                  Open folder
+                  Mở thư mục
                 </a>
               )}
               {data.sheetUrl && (
                 <a href={data.sheetUrl} target="_blank" rel="noopener" className="text-brand hover:underline">
-                  Open log sheet
+                  Mở sheet nhật ký
                 </a>
               )}
-              {!data.folderUrl && <span className="text-amber-700">The folder and sheet are created with the first upload.</span>}
+              {!data.folderUrl && <span className="text-amber-700">Thư mục và sheet sẽ được tạo ở lần tải lên đầu tiên.</span>}
             </div>
           )}
         </div>
         {error ? (
           <Typography variant="body2" color="error">
-            Couldn&apos;t load
+            Không tải được
           </Typography>
         ) : !data ? (
           <Skeleton variant="rounded" width={150} height={36} />
         ) : !data.available ? (
-          <Chip size="small" label="Not configured on the server" />
+          <Chip size="small" label="Chưa cấu hình trên server" />
         ) : data.account ? (
           <div className="flex gap-2">
             <Button variant="outlined" href={archiveConnectUrl("/settings")}>
-              Change
+              Đổi
             </Button>
             <Button variant="outlined" color="error" onClick={unlink} disabled={unlinking} startIcon={unlinking ? <CircularProgress size={16} /> : <LinkOffIcon />}>
-              Unlink
+              Huỷ liên kết
             </Button>
           </div>
         ) : (
           <Button variant="contained" href={archiveConnectUrl("/settings")} startIcon={<AddToDriveIcon />}>
-            Link account
+            Liên kết tài khoản
           </Button>
         )}
       </div>

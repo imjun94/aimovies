@@ -36,7 +36,7 @@ export function VideoThumb({ video, className = "", size = "normal", progress }:
           />
           {!compact && (
             <span className="text-xs font-semibold">
-              {video.status === "importing" ? "Copying from Drive…" : `Uploading${progress != null ? ` · ${progress}%` : "…"}`}
+              {video.status === "importing" ? "Đang sao chép từ Drive…" : `Đang tải lên${progress != null ? ` · ${progress}%` : "…"}`}
             </span>
           )}
         </div>

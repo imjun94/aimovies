@@ -82,7 +82,7 @@ export async function submitToUploadPost(input: SubmitInput): Promise<SubmitResu
     try {
       res = await request();
     } catch {
-      throw new ApiError(502, "Couldn't reach Upload-Post. Please retry.");
+      throw new ApiError(502, "Không kết nối được Upload-Post. Vui lòng thử lại.");
     }
   }
 
@@ -118,11 +118,11 @@ function mapResult(r: RawResult): PlatformResult {
   const error = r.error ?? null;
   switch (r.status) {
     case "completed":
-      return r.success === false ? { status: "failed", postUrl: null, error: error ?? r.message ?? "Failed" } : { status: "published", postUrl, error: null };
+      return r.success === false ? { status: "failed", postUrl: null, error: error ?? r.message ?? "Thất bại" } : { status: "published", postUrl, error: null };
     case "failed":
-      return { status: "failed", postUrl: null, error: error ?? r.message ?? "Failed" };
+      return { status: "failed", postUrl: null, error: error ?? r.message ?? "Thất bại" };
     case "skipped":
-      return { status: "failed", postUrl: null, error: r.skip_reason === "profile_platform_not_configured" ? "This account isn't connected in Upload-Post." : (r.skip_reason ?? "Skipped") };
+      return { status: "failed", postUrl: null, error: r.skip_reason === "profile_platform_not_configured" ? "Tài khoản này chưa được kết nối trong Upload-Post." : (r.skip_reason ?? "Đã bỏ qua") };
     case "queued":
     case "pending":
       return { status: "pending", postUrl: null, error: null };
@@ -144,7 +144,7 @@ export async function fetchSubmissionStatus(ref: { requestId: string | null; job
   const query = ref.requestId ? `request_id=${encodeURIComponent(ref.requestId)}` : `job_id=${encodeURIComponent(ref.jobId!)}`;
   const res = await fetch(`${baseUrl()}/api/uploadposts/status?${query}`, { headers: authHeader(), cache: "no-store", signal: AbortSignal.timeout(20_000) });
   if (res.status === 404) return null;
-  if (!res.ok) throw new ApiError(502, `Upload-Post status check failed (HTTP ${res.status}).`);
+  if (!res.ok) throw new ApiError(502, `Kiểm tra trạng thái Upload-Post thất bại (HTTP ${res.status}).`);
 
   const data = (await res.json()) as { status?: string; results?: RawResult[] | Record<string, RawResult>; message?: string };
   // The status endpoint returns an array; the synchronous upload response uses an object keyed by platform.

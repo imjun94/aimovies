@@ -25,12 +25,12 @@ export function ArchiveUploadDialog({ open, onClose, onUpload }: { open: boolean
 
   return (
     <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm">
-      <DialogTitle>Upload to the Drive archive</DialogTitle>
+      <DialogTitle>Tải lên Kho Drive</DialogTitle>
       <DialogContent className="space-y-3 !pt-2">
         <VideoDetailsFields value={details} onChange={(d) => setDetails({ ...details, ...d })} autoFocus />
         <TextField
-          label="Description"
-          placeholder="What the episode is about"
+          label="Mô tả"
+          placeholder="Nội dung chính của tập phim"
           value={details.description}
           onChange={(e) => setDetails({ ...details, description: e.target.value })}
           multiline
@@ -40,7 +40,7 @@ export function ArchiveUploadDialog({ open, onClose, onUpload }: { open: boolean
           slotProps={{ htmlInput: { maxLength: 5000 } }}
         />
         <Typography variant="caption" color="text.secondary" component="p">
-          Saved as GU Team Videos/&lt;name&gt;/&lt;episode&gt; in the team&apos;s Google Drive, and logged as a row in the sheet.
+          Lưu thành GU Team Videos/&lt;tên phim&gt;/&lt;tập&gt; trong Google Drive của team, và ghi thành một dòng trong sheet.
         </Typography>
         <input
           ref={fileInput}
@@ -59,10 +59,10 @@ export function ArchiveUploadDialog({ open, onClose, onUpload }: { open: boolean
       </DialogContent>
       <DialogActions className="!px-6 !pb-5">
         <Button onClick={onClose} className="!mr-auto">
-          Cancel
+          Huỷ
         </Button>
         <Button variant="contained" startIcon={<CloudUploadOutlinedIcon />} disabled={!ready} onClick={() => fileInput.current?.click()}>
-          Choose video & upload
+          Chọn video và tải lên
         </Button>
       </DialogActions>
     </Dialog>

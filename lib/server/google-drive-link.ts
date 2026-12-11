@@ -97,9 +97,9 @@ function emailFromIdToken(idToken: string | undefined): string {
 export async function completeDriveLink(owner: DriveOwner, code: string, redirectUri: string): Promise<DriveLink> {
   const tokens = await tokenRequest({ grant_type: "authorization_code", code, redirect_uri: redirectUri });
   if (!tokens.scope?.split(" ").includes("https://www.googleapis.com/auth/drive.file")) {
-    throw new ApiError(400, "Google Drive access wasn't granted. Link again and tick the Drive permission.");
+    throw new ApiError(400, "Chưa được cấp quyền truy cập Google Drive. Hãy liên kết lại và đánh dấu quyền Drive.");
   }
-  if (!tokens.refresh_token) throw new ApiError(502, "Google didn't return a refresh token. Unlink the app in your Google account and try again.");
+  if (!tokens.refresh_token) throw new ApiError(502, "Google không trả về refresh token. Hãy gỡ app khỏi tài khoản Google của bạn rồi thử lại.");
 
   const link: DriveLink = { email: emailFromIdToken(tokens.id_token), linkedAt: new Date().toISOString() };
   // Overwrite any older link. Don't revoke the old token: Google revokes the whole grant for
@@ -116,8 +116,8 @@ export async function getDriveLink(owner: DriveOwner): Promise<DriveLink | null>
 }
 
 const NOT_LINKED: Record<DriveOwner["kind"], string> = {
-  user: "Link your Google Drive in Settings first.",
-  archive: "Link the team's archive Google Drive in Settings first.",
+  user: "Hãy liên kết Google Drive của bạn trong Cài đặt trước.",
+  archive: "Hãy liên kết Kho Drive của team trong Cài đặt trước.",
 };
 
 /** A fresh access token for a linked Drive. Removes the link if Google revoked it. */
@@ -130,10 +130,10 @@ export async function driveAccessToken(owner: DriveOwner): Promise<{ accessToken
   } catch (err) {
     if ((err as { oauthError?: string }).oauthError === "invalid_grant") {
       await linkDoc(owner).delete();
-      throw new ApiError(409, `Google Drive access was removed or expired. ${NOT_LINKED[owner.kind]}`);
+      throw new ApiError(409, `Quyền truy cập Google Drive đã bị gỡ hoặc hết hạn. ${NOT_LINKED[owner.kind]}`);
     }
     console.error(err);
-    throw new ApiError(502, "Couldn't get access to Google Drive. Try again.");
+    throw new ApiError(502, "Không truy cập được Google Drive. Vui lòng thử lại.");
   }
 }
 

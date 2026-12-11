@@ -46,7 +46,7 @@ export function useArchiveUploads({ onDone }: { onDone?: (video: ArchiveVideo) =
         update(key, { phase: "done", video: done });
         onDone?.(done);
       } catch (err) {
-        update(key, { phase: "failed", error: err instanceof Error ? err.message : "Upload failed." });
+        update(key, { phase: "failed", error: err instanceof Error ? err.message : "Tải lên thất bại." });
         // Nothing reached Drive: drop the half-made entry so the list stays clean.
         if (created && err instanceof UploadError) await apiFetch(`/api/archive/videos/${created.id}`, { method: "DELETE" }).catch(() => undefined);
       }

@@ -17,17 +17,17 @@ const OUTCOMES: Record<string, { refresh: string; messages: Record<Outcome, Mess
   drive: {
     refresh: "/api/integrations",
     messages: {
-      linked: { text: "Google Drive linked. You can pick files without signing in again.", severity: "success" },
-      denied: { text: "Google Drive wasn't linked: the Drive permission wasn't granted.", severity: "warning" },
-      failed: { text: "Linking Google Drive failed. Please try again.", severity: "error" },
+      linked: { text: "Đã liên kết Google Drive. Bạn có thể chọn file mà không cần đăng nhập lại.", severity: "success" },
+      denied: { text: "Chưa liên kết được Google Drive: quyền truy cập Drive chưa được cấp.", severity: "warning" },
+      failed: { text: "Liên kết Google Drive thất bại. Vui lòng thử lại.", severity: "error" },
     },
   },
   "drive-archive": {
     refresh: "/api/archive",
     messages: {
-      linked: { text: "Team archive Drive linked. Its folder and log sheet are ready.", severity: "success" },
-      denied: { text: "The archive Drive wasn't linked: the Drive permission wasn't granted.", severity: "warning" },
-      failed: { text: "Linking the archive Drive failed. Please try again.", severity: "error" },
+      linked: { text: "Đã liên kết Kho Drive của team. Thư mục và sheet nhật ký đã sẵn sàng.", severity: "success" },
+      denied: { text: "Chưa liên kết được Kho Drive: quyền truy cập Drive chưa được cấp.", severity: "warning" },
+      failed: { text: "Liên kết Kho Drive thất bại. Vui lòng thử lại.", severity: "error" },
     },
   },
 };
@@ -70,7 +70,7 @@ export function DriveButton({ label, onPick, returnTo, ...buttonProps }: { label
   }
   if (!data.googleDriveAvailable) {
     return (
-      <Tooltip title="Google Drive isn't configured on the server yet (GOOGLE_OAUTH_CLIENT_ID / _SECRET, TOKEN_ENCRYPTION_KEY).">
+      <Tooltip title="Google Drive chưa được cấu hình trên server (GOOGLE_OAUTH_CLIENT_ID / _SECRET, TOKEN_ENCRYPTION_KEY).">
         <span>
           <Button variant="outlined" startIcon={<AddToDriveIcon />} disabled {...buttonProps}>
             {label}
@@ -81,9 +81,9 @@ export function DriveButton({ label, onPick, returnTo, ...buttonProps }: { label
   }
   if (!data.googleDrive) {
     return (
-      <Tooltip title="Link your Google Drive once; after that, files open without signing in again.">
+      <Tooltip title="Liên kết Google Drive một lần; sau đó mở file không cần đăng nhập lại.">
         <Button variant="outlined" startIcon={<AddToDriveIcon />} href={driveConnectUrl(returnTo)} {...buttonProps}>
-          Link Google Drive
+          Liên kết Google Drive
         </Button>
       </Tooltip>
     );

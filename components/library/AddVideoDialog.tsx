@@ -32,11 +32,11 @@ export function AddVideoDialog({ open, onClose, onUpload, onPickFromDrive }: { o
 
   return (
     <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm">
-      <DialogTitle>Add a video</DialogTitle>
+      <DialogTitle>Thêm video</DialogTitle>
       <DialogContent className="space-y-3 !pt-2">
         <VideoDetailsFields value={details} onChange={setDetails} autoFocus />
         <Typography variant="caption" color="text.secondary" component="p">
-          Stored as videos/&lt;name&gt;/&lt;episode&gt;.mp4 · MP4 only{maxBytes ? ` · up to ${formatBytes(maxBytes)}` : ""}
+          Lưu tại videos/&lt;tên phim&gt;/&lt;tập&gt;.mp4 · chỉ MP4{maxBytes ? ` · tối đa ${formatBytes(maxBytes)}` : ""}
         </Typography>
         <input
           ref={fileInput}
@@ -54,10 +54,10 @@ export function AddVideoDialog({ open, onClose, onUpload, onPickFromDrive }: { o
       </DialogContent>
       <DialogActions className="!px-6 !pb-5">
         <Button onClick={onClose} className="!mr-auto">
-          Cancel
+          Huỷ
         </Button>
         <DriveButton
-          label="From Google Drive"
+          label="Từ Google Drive"
           returnTo="/library"
           disabled={!ready}
           onPick={() => {
@@ -66,7 +66,7 @@ export function AddVideoDialog({ open, onClose, onUpload, onPickFromDrive }: { o
           }}
         />
         <Button variant="contained" startIcon={<CloudUploadOutlinedIcon />} disabled={!ready} onClick={() => fileInput.current?.click()}>
-          From computer
+          Từ máy tính
         </Button>
       </DialogActions>
     </Dialog>

@@ -29,7 +29,7 @@ const FOLDER_MIME = "application/vnd.google-apps.folder";
 const SHEET_MIME = "application/vnd.google-apps.spreadsheet";
 const ROOT_FOLDER_NAME = "GU Team Videos";
 const SHEET_NAME = "GU Team Videos log";
-export const SHEET_HEADERS = ["Video ID", "Name", "Episode", "Description", "File name", "Size", "Drive link", "Uploaded by", "Uploaded at"];
+export const SHEET_HEADERS = ["ID video", "Tên phim", "Tập", "Mô tả", "Tên file", "Dung lượng", "Link Drive", "Người tải lên", "Thời gian tải lên"];
 
 /** Where the folder and sheet are, for the account in `config/drive-archive-link`. */
 const workspaceDoc = () => adminDb().collection("config").doc("drive-archive");
@@ -58,7 +58,7 @@ async function google<T>(url: string, accessToken: string, init: { method?: stri
     const message = data.error?.message ?? `HTTP ${res.status}`;
     console.error(`[drive-archive] ${init.method ?? "GET"} ${url.split("?")[0]} → ${res.status}: ${message}`);
     // Most likely: the Drive or Sheets API isn't enabled in the Google Cloud project.
-    throw new ApiError(502, `Google returned an error: ${message}`);
+    throw new ApiError(502, `Google báo lỗi: ${message}`);
   }
   return { data, res };
 }
@@ -69,7 +69,7 @@ const q = (value: string) => `'${value.replace(/\\/g, "\\\\").replace(/'/g, "\\'
 async function exists(fileId: string, accessToken: string): Promise<boolean> {
   const res = await fetch(`${DRIVE_FILES}/${encodeURIComponent(fileId)}?fields=trashed`, { headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store" });
   if (res.status === 404) return false;
-  if (!res.ok) throw new ApiError(502, `Google Drive returned ${res.status}.`);
+  if (!res.ok) throw new ApiError(502, `Google Drive trả về lỗi ${res.status}.`);
   return !((await res.json()) as { trashed?: boolean }).trashed;
 }
 
@@ -93,7 +93,7 @@ async function createSheet(folderId: string, accessToken: string): Promise<strin
   await google(`${SHEETS}/${id}:batchUpdate`, accessToken, {
     body: {
       requests: [
-        { updateSheetProperties: { properties: { sheetId, title: "Videos", gridProperties: { frozenRowCount: 1 } }, fields: "title,gridProperties.frozenRowCount" } },
+        { updateSheetProperties: { properties: { sheetId, title: "Video", gridProperties: { frozenRowCount: 1 } }, fields: "title,gridProperties.frozenRowCount" } },
         {
           updateCells: {
             start: { sheetId, rowIndex: 0, columnIndex: 0 },
@@ -130,7 +130,7 @@ async function ensureWorkspace(email: string, accessToken: string, linkedByName?
 
 async function archiveSession(): Promise<{ accessToken: string; workspace: Workspace }> {
   const link = await getDriveLink(ARCHIVE_DRIVE);
-  if (!link) throw new ApiError(409, "Link the team's archive Google Drive in Settings first.");
+  if (!link) throw new ApiError(409, "Hãy liên kết Kho Drive của team trong Cài đặt trước.");
   const { accessToken } = await driveAccessToken(ARCHIVE_DRIVE);
   return { accessToken, workspace: await ensureWorkspace(link.email, accessToken) };
 }
@@ -205,7 +205,7 @@ export async function createArchiveUpload(user: SessionUser, input: ArchiveUploa
   const uploadUrl = res.headers.get("location");
   if (!res.ok || !uploadUrl) {
     console.error(`[drive-archive] resumable session → ${res.status}: ${await res.text().catch(() => "")}`);
-    throw new ApiError(502, "Google Drive didn't accept the upload. Try again.");
+    throw new ApiError(502, "Google Drive không nhận tệp tải lên. Vui lòng thử lại.");
   }
 
   const now = new Date();
@@ -244,7 +244,7 @@ async function appendSheetRow(video: ArchiveVideo, sheetId: string, accessToken:
 export async function completeArchiveUpload(id: string): Promise<ArchiveVideo> {
   const ref = archiveVideosCol().doc(id);
   const snap = await ref.get();
-  if (!snap.exists) throw new ApiError(404, "Video not found.");
+  if (!snap.exists) throw new ApiError(404, "Không tìm thấy video.");
   let video = toArchiveVideo(snap);
   if (video.status === "ready" && video.inSheet) return video;
 
@@ -257,7 +257,7 @@ export async function completeArchiveUpload(id: string): Promise<ArchiveVideo> {
       accessToken,
     );
     const file = data.files[0];
-    if (!file) throw new ApiError(400, "The upload to Google Drive didn't finish. Try again.");
+    if (!file) throw new ApiError(400, "Việc tải lên Google Drive chưa hoàn tất. Vui lòng thử lại.");
     await ref.update({
       status: "ready",
       driveFileId: file.id,
@@ -284,6 +284,6 @@ export async function deleteArchiveUpload(id: string): Promise<void> {
   const ref = archiveVideosCol().doc(id);
   const snap = await ref.get();
   if (!snap.exists) return;
-  if (snap.get("status") !== "uploading") throw new ApiError(409, "This video is already in Google Drive. Delete it there and in the sheet.");
+  if (snap.get("status") !== "uploading") throw new ApiError(409, "Video này đã có trên Google Drive. Hãy xoá trên Drive và trong sheet.");
   await ref.delete();
 }

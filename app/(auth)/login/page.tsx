@@ -24,9 +24,9 @@ function GoogleG() {
 }
 
 const FEATURES = [
-  "Upload from your computer or import from Google Drive",
-  "Write one caption, or a different caption per platform",
-  "Post now or schedule, then track every live link",
+  "Tải lên từ máy tính hoặc nhập từ Google Drive",
+  "Viết một chú thích chung, hoặc chú thích riêng cho từng nền tảng",
+  "Đăng ngay hoặc lên lịch, rồi theo dõi mọi link bài đăng",
 ];
 
 function SignInButton() {
@@ -78,7 +78,7 @@ function GoogleButton({ loading = false, disabled = false, onClick }: { loading?
       startIcon={loading ? <CircularProgress size={18} /> : <GoogleG />}
       className="!border-slate-300 !py-2.5"
     >
-      {loading ? "Signing in…" : "Sign in with Google"}
+      {loading ? "Đang đăng nhập…" : "Đăng nhập bằng Google"}
     </Button>
   );
 }
@@ -94,7 +94,7 @@ export default function LoginPage() {
           <span className="text-lg font-bold">GU Team · Video Studio</span>
         </div>
         <div className="relative mt-auto max-w-md">
-          <h2 className="text-4xl font-bold leading-tight tracking-tight">One library. Every platform.</h2>
+          <h2 className="text-4xl font-bold leading-tight tracking-tight">Một thư viện. Mọi nền tảng.</h2>
           <ul className="mt-6 space-y-3 text-slate-300">
             {FEATURES.map((f) => (
               <li key={f} className="flex gap-2">
@@ -116,16 +116,16 @@ export default function LoginPage() {
       <div className="flex items-center justify-center p-6">
         <Paper variant="outlined" className="w-full max-w-sm !rounded-2xl p-8">
           <Typography variant="h5" component="h1">
-            Sign in
+            Đăng nhập
           </Typography>
           <Typography variant="body2" color="text.secondary" className="mb-6 mt-1">
-            Use your team Google account. Only people on the team allowlist can get in.
+            Dùng tài khoản Google của team. Chỉ những người có trong danh sách được phép mới vào được.
           </Typography>
           <Suspense fallback={<GoogleButton disabled />}>
             <SignInButton />
           </Suspense>
           <Typography variant="caption" color="text.secondary" component="p" className="mt-6 text-center">
-            Access is limited to emails an admin has added to the team allowlist.
+            Chỉ các email đã được quản trị viên thêm vào danh sách được phép mới truy cập được.
           </Typography>
         </Paper>
       </div>

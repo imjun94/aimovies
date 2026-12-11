@@ -19,7 +19,7 @@ async function AuthGate({ children }: { children: ReactNode }) {
 function FullPageLoader() {
   return (
     <div className="flex min-h-screen items-center justify-center">
-      <div className="h-8 w-8 animate-spin rounded-full border-[3px] border-indigo-200 border-t-indigo-600" aria-label="Loading" />
+      <div className="h-8 w-8 animate-spin rounded-full border-[3px] border-indigo-200 border-t-indigo-600" aria-label="Đang tải" />
     </div>
   );
 }

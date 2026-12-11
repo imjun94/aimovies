@@ -8,10 +8,10 @@ const CANCELLED_CODES = new Set(["auth/popup-closed-by-user", "auth/cancelled-po
 
 /** Firebase project setup problems, shown so the cause is obvious during setup. */
 const SETUP_HINTS: Record<string, string> = {
-  "auth/configuration-not-found": "Firebase Authentication isn't set up: open Authentication in the Firebase console and click Get started.",
-  "auth/operation-not-allowed": "The Google provider is off: enable it in Firebase console → Authentication → Sign-in method.",
-  "auth/unauthorized-domain": "Add this domain in Firebase console → Authentication → Settings → Authorized domains.",
-  "auth/invalid-api-key": "Check NEXT_PUBLIC_FIREBASE_API_KEY in .env.local.",
+  "auth/configuration-not-found": "Firebase Authentication chưa được thiết lập: mở Authentication trong Firebase console và bấm Get started.",
+  "auth/operation-not-allowed": "Nhà cung cấp Google đang tắt: bật trong Firebase console → Authentication → Sign-in method.",
+  "auth/unauthorized-domain": "Thêm tên miền này trong Firebase console → Authentication → Settings → Authorized domains.",
+  "auth/invalid-api-key": "Kiểm tra NEXT_PUBLIC_FIREBASE_API_KEY trong .env.local.",
 };
 
 export async function signIn(): Promise<SignInResult> {
@@ -21,10 +21,10 @@ export async function signIn(): Promise<SignInResult> {
   } catch (err) {
     const code = (err as { code?: string }).code;
     if (code && CANCELLED_CODES.has(code)) return { status: "cancelled" };
-    if (code === "auth/popup-blocked") return { status: "error", message: "The sign-in popup was blocked. Allow popups for this site and try again." };
+    if (code === "auth/popup-blocked") return { status: "error", message: "Cửa sổ đăng nhập bị chặn. Hãy cho phép popup cho trang này rồi thử lại." };
     console.error("Google sign-in failed", err);
     const hint = code ? SETUP_HINTS[code] : undefined;
-    return { status: "error", message: `Google sign-in failed${code ? ` (${code})` : ""}. ${hint ?? "Please try again."}` };
+    return { status: "error", message: `Đăng nhập Google thất bại${code ? ` (${code})` : ""}. ${hint ?? "Vui lòng thử lại."}` };
   }
 
   const res = await fetch("/api/auth/session", {
@@ -38,16 +38,16 @@ export async function signIn(): Promise<SignInResult> {
     return { status: "not_allowed", email: body.email ?? null };
   }
   const { error } = (await res.json().catch(() => ({}))) as { error?: string };
-  const hint = (error && SESSION_HINTS[error]) ?? "Please try again.";
-  return { status: "error", message: `Couldn't start your session (${error ?? `HTTP ${res.status}`}). ${hint}` };
+  const hint = (error && SESSION_HINTS[error]) ?? "Vui lòng thử lại.";
+  return { status: "error", message: `Không thể bắt đầu phiên đăng nhập (${error ?? `HTTP ${res.status}`}). ${hint}` };
 }
 
 /** What each `/api/auth/session` failure means; details are in the server log. */
 const SESSION_HINTS: Record<string, string> = {
-  server_config: "The server's Firebase Admin credentials (FIREBASE_ADMIN_*) are missing or invalid.",
-  invalid_token: "The server rejected the Google sign-in. Check that the server's Firebase project matches NEXT_PUBLIC_FIREBASE_PROJECT_ID.",
-  stale_sign_in: "The sign-in took too long. Please try again.",
-  session_failed: "The server couldn't reach Firestore or create the session. Check the server log.",
+  server_config: "Thông tin Firebase Admin trên server (FIREBASE_ADMIN_*) bị thiếu hoặc không hợp lệ.",
+  invalid_token: "Server từ chối lần đăng nhập Google. Kiểm tra project Firebase trên server có khớp với NEXT_PUBLIC_FIREBASE_PROJECT_ID không.",
+  stale_sign_in: "Đăng nhập mất quá nhiều thời gian. Vui lòng thử lại.",
+  session_failed: "Server không kết nối được Firestore hoặc không tạo được phiên. Kiểm tra log của server.",
 };
 
 export async function signOutSession(): Promise<void> {

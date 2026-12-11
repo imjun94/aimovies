@@ -16,9 +16,9 @@ export interface DriveFileMeta {
 async function driveFetch(url: string, accessToken: string): Promise<Response> {
   const res = await fetch(url, { headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store" });
   if (res.ok) return res;
-  if (res.status === 401) throw new ApiError(401, "Google Drive access expired. Choose the file again.");
-  if (res.status === 403 || res.status === 404) throw new ApiError(403, "This app can't open that Drive file. Choose it again in the Drive picker.");
-  throw new ApiError(502, `Google Drive returned ${res.status}.`);
+  if (res.status === 401) throw new ApiError(401, "Quyền truy cập Google Drive đã hết hạn. Hãy chọn lại file.");
+  if (res.status === 403 || res.status === 404) throw new ApiError(403, "Ứng dụng không mở được file Drive này. Hãy chọn lại trong cửa sổ chọn file của Drive.");
+  throw new ApiError(502, `Google Drive trả về lỗi ${res.status}.`);
 }
 
 /** Works only for files the user picked in the Picker (drive.file scope). */
@@ -38,6 +38,6 @@ export async function getDriveFileMeta(fileId: string, accessToken: string): Pro
 
 export async function openDriveFileStream(fileId: string, accessToken: string): Promise<Readable> {
   const res = await driveFetch(`${FILES_URL}/${encodeURIComponent(fileId)}?alt=media&supportsAllDrives=true`, accessToken);
-  if (!res.body) throw new ApiError(502, "Google Drive returned an empty file.");
+  if (!res.body) throw new ApiError(502, "Google Drive trả về file rỗng.");
   return Readable.fromWeb(res.body as WebReadableStream);
 }

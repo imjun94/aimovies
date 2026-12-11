@@ -14,14 +14,14 @@ const platform = z.enum(PLATFORMS);
 
 /** Every video belongs to a named series and has an episode; both decide its storage path. */
 export const videoDetailsSchema = z.object({
-  name: z.string().trim().min(1, { message: "Enter the video name" }).max(100, { message: "Name is at most 100 characters" }),
-  episode: z.string().trim().min(1, { message: "Enter the episode" }).max(50, { message: "Episode is at most 50 characters" }),
+  name: z.string().trim().min(1, { message: "Nhập tên phim" }).max(100, { message: "Tên phim tối đa 100 ký tự" }),
+  episode: z.string().trim().min(1, { message: "Nhập tập" }).max(50, { message: "Tập tối đa 50 ký tự" }),
 });
 export type VideoDetails = z.infer<typeof videoDetailsSchema>;
 
 export const uploadUrlSchema = videoDetailsSchema.extend({
   fileName: z.string().min(1).max(255),
-  contentType: z.enum(ALLOWED_VIDEO_TYPES, { message: "Only MP4 videos are supported" }),
+  contentType: z.enum(ALLOWED_VIDEO_TYPES, { message: "Chỉ hỗ trợ video MP4" }),
   /** Checked against the current limit from Settings on the server. */
   sizeBytes: z.number().int().positive(),
   durationSec: z.number().positive().nullable(),
@@ -38,9 +38,9 @@ export type ImportDriveInput = z.infer<typeof importDriveSchema>;
 
 /** Drive archive upload: the file goes straight from the browser to Google Drive, so no R2 size limit. */
 export const archiveUploadSchema = videoDetailsSchema.extend({
-  description: z.string().trim().max(5000, { message: "Description is at most 5000 characters" }),
+  description: z.string().trim().max(5000, { message: "Mô tả tối đa 5000 ký tự" }),
   fileName: z.string().min(1).max(255),
-  contentType: z.string().regex(/^video\//, { message: "Choose a video file" }),
+  contentType: z.string().regex(/^video\//, { message: "Hãy chọn một file video" }),
   sizeBytes: z.number().int().positive(),
 });
 export type ArchiveUploadInput = z.infer<typeof archiveUploadSchema>;
@@ -49,8 +49,8 @@ export const updateSettingsSchema = z.object({
   maxUploadBytes: z
     .number()
     .int()
-    .min(UPLOAD_LIMIT_FLOOR_BYTES, { message: "The upload limit must be at least 0.1 GB" })
-    .max(UPLOAD_LIMIT_CEILING_BYTES, { message: "The upload limit can be at most 5 GB" }),
+    .min(UPLOAD_LIMIT_FLOOR_BYTES, { message: "Giới hạn tải lên tối thiểu là 0,1 GB" })
+    .max(UPLOAD_LIMIT_CEILING_BYTES, { message: "Giới hạn tải lên tối đa là 5 GB" }),
 });
 export type UpdateSettingsInput = z.infer<typeof updateSettingsSchema>;
 
@@ -63,12 +63,12 @@ export const createPostSchema = z
     videoId: z.string().min(1),
     /** Keep the video in the Library after posting. Ignored for videos already in the Library. */
     saveToLibrary: z.boolean(),
-    platforms: z.array(platform).min(1, { message: "Choose at least one platform" }),
-    caption: z.string().trim().min(1, { message: "Write a caption" }).max(2200),
+    platforms: z.array(platform).min(1, { message: "Hãy chọn ít nhất một nền tảng" }),
+    caption: z.string().trim().min(1, { message: "Hãy viết chú thích" }).max(2200),
     captions: z.partialRecord(platform, z.string().trim().min(1).max(5000)),
     youtube: z.object({ title: z.string().trim().min(1).max(100), description: z.string().max(5000), privacyStatus: z.enum(["public", "unlisted", "private"]) }).nullable(),
     tiktok: z.object({ privacyLevel: z.enum(TIKTOK_PRIVACY_LEVELS).nullable() }).nullable(),
     scheduledAt: z.iso.datetime({ offset: true }).nullable(),
   })
-  .refine((p) => !p.platforms.includes("youtube") || p.youtube, { message: "YouTube needs a title", path: ["youtube"] });
+  .refine((p) => !p.platforms.includes("youtube") || p.youtube, { message: "YouTube cần có tiêu đề", path: ["youtube"] });
 export type CreatePostInput = z.infer<typeof createPostSchema>;

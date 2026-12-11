@@ -30,12 +30,12 @@ export function VideoDetailsFields({ value, onChange, disabled, autoFocus }: { v
         inputValue={value.name}
         onInputChange={(_, name) => onChange({ ...value, name })}
         disabled={disabled}
-        renderInput={(params) => <TextField {...params} label="Name" required placeholder="e.g. Lang Thang" autoFocus={autoFocus} />}
+        renderInput={(params) => <TextField {...params} label="Tên phim" required placeholder="VD: Lang Thang" autoFocus={autoFocus} />}
       />
       <TextField
-        label="Episode"
+        label="Tập"
         required
-        placeholder="e.g. Tập 1"
+        placeholder="VD: Tập 1"
         value={value.episode}
         onChange={(e) => onChange({ ...value, episode: e.target.value })}
         disabled={disabled}

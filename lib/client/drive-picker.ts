@@ -58,7 +58,7 @@ function loadPicker(): Promise<PickerApi> {
     script.onload = done;
     script.onerror = () => {
       pickerLoaded = null;
-      reject(new Error("Couldn't load Google Picker. Check your connection and try again."));
+      reject(new Error("Không tải được cửa sổ chọn file Google Drive. Hãy kiểm tra kết nối và thử lại."));
     };
     document.head.appendChild(script);
   });
@@ -78,7 +78,7 @@ export async function pickDriveVideo(): Promise<PickedDriveFile | null> {
     view.setMode(picker.DocsViewMode.LIST);
     new picker.PickerBuilder()
       .addView(view)
-      .setTitle("Choose an MP4 video")
+      .setTitle("Chọn một video MP4")
       .setOAuthToken(accessToken)
       .setDeveloperKey(developerKey())
       .setAppId(projectNumber())
