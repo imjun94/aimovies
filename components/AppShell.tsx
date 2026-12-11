@@ -21,6 +21,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { Suspense, useState, type ReactNode } from "react";
 import { useSessionUser } from "@/components/auth/SessionProvider";
 import { ActivityToasts } from "@/components/ActivityToasts";
+import { AppVersion } from "@/components/AppVersion";
 import { ChatWidget } from "@/components/chat/ChatWidget";
 import { signOutSession } from "@/lib/auth/client";
 import { goOfflineEverywhere } from "@/lib/chat/client";
@@ -92,6 +93,9 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         <div className="rounded-xl bg-white/5 p-3 text-xs text-slate-300">
           <div className="mb-1 font-semibold text-white">Hồ sơ Upload-Post</div>
           <div className="font-mono">{config?.uploadPostUser ?? "…"}</div>
+          <div className="mt-2">
+            <AppVersion />
+          </div>
         </div>
       </div>
     </div>

@@ -14,6 +14,11 @@
       }
     },
 
+    "app-version": {
+      ".read": "auth.token.chat === true",
+      ".write": false
+    },
+
     "latest-action": {
       ".read": "auth.token.chat === true",
       ".write": false
