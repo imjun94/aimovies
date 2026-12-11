@@ -6,7 +6,6 @@ import EventOutlinedIcon from "@mui/icons-material/EventOutlined";
 import FavoriteBorderIcon from "@mui/icons-material/FavoriteBorder";
 import ChatBubbleOutlineIcon from "@mui/icons-material/ChatBubbleOutlineOutlined";
 import Alert from "@mui/material/Alert";
-import Autocomplete from "@mui/material/Autocomplete";
 import Button from "@mui/material/Button";
 import Card from "@mui/material/Card";
 import CircularProgress from "@mui/material/CircularProgress";
@@ -22,12 +21,16 @@ import Typography from "@mui/material/Typography";
 import { useRouter, useSearchParams } from "next/navigation";
 import { io } from "next/cache";
 import { use, useMemo, useState, type ReactNode } from "react";
-import { PLATFORMS, platformMeta, PlatformIcon } from "@/components/PlatformIcon";
-import { useStore } from "@/components/store/MockStore";
-import { EmptyState, PageHeader } from "@/components/ui";
-import { VideoThumb } from "@/components/VideoThumb";
-import { formatBytes, formatDuration } from "@/lib/format";
-import type { Platform, TikTokPrivacy, YouTubePrivacy } from "@/lib/types";
+import { useSessionUser } from "@/components/auth/SessionProvider";
+import { platformMeta, PlatformIcon } from "@/components/PlatformIcon";
+import { useNotify } from "@/components/providers/ToastProvider";
+import { PageHeader } from "@/components/ui";
+import { VideoThumb, type ThumbVideo } from "@/components/VideoThumb";
+import { apiFetch, useConfig, useLibraryVideos, usePosts } from "@/lib/client/api";
+import { useIngestJobs } from "@/lib/client/ingest";
+import type { CreatePostInput } from "@/lib/schemas";
+import { PLATFORMS, type Platform, type Post, type TikTokPrivacy, type YouTubePrivacy } from "@/lib/types";
+import { VideoSourceSection, type VideoSource } from "./VideoSourceSection";
 
 const CAPTION_LIMIT: Record<Platform, number> = { tiktok: 2200, instagram: 2200, youtube: 5000, facebook: 63206 };
 const TIKTOK_DAILY_LIMIT = 15; // §9.4
@@ -46,14 +49,12 @@ function Section({ step, title, children, aside }: { step: number; title: string
   );
 }
 
-function PhonePreview({ platform, caption, ytTitle, videoId }: { platform: Platform | undefined; caption: string; ytTitle: string; videoId: string | null }) {
-  const { videos } = useStore();
-  const video = videos.find((v) => v.id === videoId);
+function PhonePreview({ platform, caption, ytTitle, video, progress }: { platform: Platform | undefined; caption: string; ytTitle: string; video: ThumbVideo | null; progress: number | null }) {
   return (
     <div className="mx-auto w-[260px] rounded-[2.2rem] border-[10px] border-slate-900 bg-slate-900 shadow-2xl">
       <div className="relative aspect-[9/16] overflow-hidden rounded-[1.5rem] bg-slate-800">
         {video ? (
-          <VideoThumb video={video} size="normal" className="!absolute inset-0 !aspect-auto h-full" />
+          <VideoThumb video={video} progress={progress} size="normal" className="!absolute inset-0 !aspect-auto h-full" />
         ) : (
           <div className="flex h-full items-center justify-center text-xs text-slate-400">Choose a video</div>
         )}
@@ -81,19 +82,27 @@ export function Composer() {
   use(io());
   const params = useSearchParams();
   const router = useRouter();
-  const { videos, posts, settings, can, createPost } = useStore();
-  const readyVideos = videos.filter((v) => v.status === "ready");
+  const me = useSessionUser();
+  const notify = useNotify();
+  const { data: config } = useConfig();
+  const { data: libraryVideos } = useLibraryVideos();
+  const { data: posts } = usePosts();
 
-  const initialVideo = readyVideos.find((v) => v.id === params.get("videoId"))?.id ?? null;
-  const [videoId, setVideoId] = useState<string | null>(initialVideo);
-  const [platforms, setPlatforms] = useState<Platform[]>(settings.defaultPlatforms);
+  const initialLibraryVideo = params.get("videoId");
+  const [source, setSource] = useState<VideoSource>(initialLibraryVideo ? "library" : "computer");
+  const [libraryVideoId, setLibraryVideoId] = useState<string | null>(initialLibraryVideo);
+  const [saveToLibrary, setSaveToLibrary] = useState(true);
+  // Composer uploads stay "pending" until the post decides whether they're kept (saveToLibrary).
+  const { jobs, uploadFiles, importFromDrive } = useIngestJobs({ saveToLibrary: false, onError: (m) => notify(m, "error") });
+  // Every platform is selected by default.
+  const [platforms, setPlatforms] = useState<Platform[]>([...PLATFORMS]);
   const [caption, setCaption] = useState("");
   const [custom, setCustom] = useState<Partial<Record<Platform, string>>>({});
   const [captionTab, setCaptionTab] = useState<"default" | Platform>("default");
   const [ytTitle, setYtTitle] = useState("");
   const [ytDescription, setYtDescription] = useState("");
   const [ytPrivacy, setYtPrivacy] = useState<YouTubePrivacy>("public");
-  const [ttPrivacy, setTtPrivacy] = useState<TikTokPrivacy>("PUBLIC_TO_EVERYONE");
+  const [ttPrivacy, setTtPrivacy] = useState<TikTokPrivacy | "default">("default");
   const [when, setWhen] = useState<"now" | "schedule">("now");
   const [scheduleLocal, setScheduleLocal] = useState("");
   const [previewPlatform, setPreviewPlatform] = useState<Platform | undefined>(undefined);
@@ -101,13 +110,16 @@ export function Composer() {
   // Captured once and refreshed when the schedule changes, so render stays pure.
   const [now, setNow] = useState(() => Date.now());
 
-  const video = videos.find((v) => v.id === videoId);
+  const job = source === "library" ? undefined : jobs.find((j) => j.source === (source === "drive" ? "drive" : "upload"));
+  const selectedVideo = source === "library" ? (libraryVideos?.find((v) => v.id === libraryVideoId && v.status === "ready") ?? null) : (job?.video ?? null);
+  const previewVideo: ThumbVideo | null =
+    selectedVideo ?? (job?.phase === "transferring" ? { id: job.key, status: job.source === "drive" ? "importing" : "uploading", source: job.source, durationSec: null } : null);
   const activePreview = previewPlatform && platforms.includes(previewPlatform) ? previewPlatform : platforms[0];
   const effectiveCaption = (p: Platform | undefined) => (p && custom[p] !== undefined ? custom[p]! : caption);
 
   const tiktokToday = useMemo(() => {
     const today = new Date(now).toISOString().slice(0, 10);
-    return posts.filter((p) => p.platforms.includes("tiktok") && (p.scheduledAt ?? p.createdAt).slice(0, 10) === today).length;
+    return (posts ?? []).filter((p) => p.platforms.includes("tiktok") && (p.scheduledAt ?? p.createdAt).slice(0, 10) === today).length;
   }, [posts, now]);
 
   const scheduledAtIso = when === "schedule" && scheduleLocal ? `${scheduleLocal}:00${UTC_OFFSET}` : null;
@@ -116,37 +128,45 @@ export function Composer() {
     if (!scheduledAtIso) return "Pick a date and time";
     const t = new Date(scheduledAtIso).getTime();
     if (t <= now) return "Must be in the future";
-    if (t > now + 365 * 86_400_000) return "Must be within 365 days";
+    const maxDays = config?.maxScheduleDays ?? 6;
+    if (t > now + maxDays * 86_400_000) return `Must be within ${maxDays} days`;
     return null;
-  }, [when, scheduledAtIso, now]);
+  }, [when, scheduledAtIso, now, config?.maxScheduleDays]);
 
   const errors: string[] = [];
-  if (!videoId) errors.push("Choose a video");
+  if (job?.phase === "transferring") errors.push(job.source === "drive" ? "Wait for the Drive copy to finish" : "Wait for the upload to finish");
+  else if (!selectedVideo) errors.push("Choose a video");
   if (platforms.length === 0) errors.push("Choose at least one platform");
   if (!caption.trim()) errors.push("Write a default caption");
   if (platforms.includes("youtube") && !ytTitle.trim()) errors.push("YouTube needs a title");
   if (scheduleError) errors.push(scheduleError);
 
-  if (!can.post) {
-    return <EmptyState icon={<BoltIcon sx={{ fontSize: 40 }} />} title="Viewers can't create posts" description="Ask an admin to make you an editor." />;
-  }
-
   const togglePlatform = (p: Platform) => setPlatforms((ps) => (ps.includes(p) ? ps.filter((x) => x !== p) : PLATFORMS.filter((x) => ps.includes(x) || x === p)));
 
-  const submit = () => {
+  const submit = async () => {
+    if (!selectedVideo) return;
     setSubmitting(true);
     const captions: Partial<Record<Platform, string>> = {};
     for (const p of platforms) if (custom[p]?.trim()) captions[p] = custom[p]!.trim();
-    const id = createPost({
-      videoId: videoId!,
+    const body: CreatePostInput = {
+      videoId: selectedVideo.id,
+      saveToLibrary: source === "library" || saveToLibrary,
       platforms,
       caption: caption.trim(),
       captions,
       youtube: platforms.includes("youtube") ? { title: ytTitle.trim(), description: ytDescription, privacyStatus: ytPrivacy } : null,
-      tiktok: platforms.includes("tiktok") ? { privacyLevel: ttPrivacy } : null,
+      tiktok: platforms.includes("tiktok") ? { privacyLevel: ttPrivacy === "default" ? null : ttPrivacy } : null,
       scheduledAt: scheduledAtIso,
-    });
-    setTimeout(() => router.push(`/posts/${id}`), 400);
+    };
+    try {
+      const post = await apiFetch<Post>("/api/posts", { body });
+      if (post.status === "failed") notify(post.error ?? "Posting failed", "error");
+      else notify(post.status === "scheduled" ? "Post scheduled" : "Sent to Upload-Post. Publishing now…");
+      router.push(`/posts/${post.id}`);
+    } catch (err) {
+      notify(err instanceof Error ? err.message : "Couldn't create the post", "error");
+      setSubmitting(false);
+    }
   };
 
   // Fall back to "default" if the selected tab's platform was deselected.
@@ -157,35 +177,26 @@ export function Composer() {
 
   return (
     <>
-      <PageHeader title="Compose post" subtitle="One video, one request to Upload-Post, published to every platform you pick." />
+      <PageHeader title="New post" subtitle="Pick a video, write captions, and publish to TikTok, Instagram, YouTube and Facebook in one go." />
 
       <div className="grid gap-6 xl:grid-cols-[1fr_340px]">
         <div className="space-y-5">
           <Section step={1} title="Video">
-            <Autocomplete
-              options={readyVideos}
-              value={video ?? null}
-              onChange={(_, v) => setVideoId(v?.id ?? null)}
-              getOptionLabel={(v) => v.title}
-              renderOption={(props, v) => {
-                const { key, ...rest } = props;
-                return (
-                  <li key={key} {...rest} className={`${rest.className} !gap-3`}>
-                    <VideoThumb video={v} size="compact" className="w-16 shrink-0 rounded" />
-                    <div className="min-w-0">
-                      <div className="truncate text-sm">{v.title}</div>
-                      <div className="text-xs text-slate-500">
-                        {formatDuration(v.durationSec)} · {formatBytes(v.sizeBytes)} · posted {v.postCount}×
-                      </div>
-                    </div>
-                  </li>
-                );
-              }}
-              renderInput={(p) => <TextField {...p} label="Choose a ready video" />}
+            <VideoSourceSection
+              source={source}
+              onSourceChange={setSource}
+              saveToLibrary={saveToLibrary}
+              onSaveToLibraryChange={setSaveToLibrary}
+              job={job}
+              onUpload={(file) => uploadFiles([file])}
+              onPickFromDrive={() => importFromDrive(me.email)}
+              libraryVideos={libraryVideos}
+              libraryVideoId={libraryVideoId}
+              onLibraryVideoChange={setLibraryVideoId}
             />
           </Section>
 
-          <Section step={2} title="Platforms" aside={<span className="text-xs text-slate-500">Profile: {settings.uploadPostUser}</span>}>
+          <Section step={2} title="Platforms" aside={config && <span className="text-xs text-slate-500">Upload-Post profile: {config.uploadPostUser}</span>}>
             <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
               {PLATFORMS.map((p) => {
                 const on = platforms.includes(p);
@@ -300,7 +311,8 @@ export function Composer() {
                     <div className="flex items-center gap-2 text-sm font-semibold">
                       <PlatformIcon platform="tiktok" fontSize="small" /> TikTok
                     </div>
-                    <TextField select label="Who can view" value={ttPrivacy} onChange={(e) => setTtPrivacy(e.target.value as TikTokPrivacy)} className="w-64">
+                    <TextField select label="Who can view" value={ttPrivacy} onChange={(e) => setTtPrivacy(e.target.value as TikTokPrivacy | "default")} className="w-64">
+                      <MenuItem value="default">Account default</MenuItem>
                       <MenuItem value="PUBLIC_TO_EVERYONE">Everyone</MenuItem>
                       <MenuItem value="MUTUAL_FOLLOW_FRIENDS">Friends</MenuItem>
                       <MenuItem value="FOLLOWER_OF_CREATOR">Followers</MenuItem>
@@ -335,7 +347,7 @@ export function Composer() {
                   helperText={scheduleLocal && scheduleError ? scheduleError : " "}
                   slotProps={{ inputLabel: { shrink: true } }}
                 />
-                <TextField label="Timezone" value={settings.defaultTimezone} disabled className="w-52" />
+                <TextField label="Timezone" value={config?.timezone ?? ""} disabled className="w-52" />
               </div>
             )}
           </Section>
@@ -359,7 +371,7 @@ export function Composer() {
                 ))}
               </div>
             </div>
-            <PhonePreview platform={activePreview} caption={effectiveCaption(activePreview)} ytTitle={ytTitle} videoId={videoId} />
+            <PhonePreview platform={activePreview} caption={effectiveCaption(activePreview)} ytTitle={ytTitle} video={previewVideo} progress={job?.progress ?? null} />
           </Card>
 
           <Card className="p-5">

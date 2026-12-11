@@ -1,15 +1,48 @@
-# GU Team · Video Studio (UI prototype)
+# GU Team · Video Studio
 
-Next.js (App Router) + Tailwind CSS v4 + MUI v9 UI for the platform described in
+Next.js (App Router) + Tailwind CSS v4 + MUI v9 app for the platform described in
 [`../docs/video-posting-platform-architecture.md`](../docs/video-posting-platform-architecture.md).
-Sign-in is real (Firebase Auth + Google). Videos and posts are still **mock data**.
+Sign-in uses Firebase Auth + Google. Videos are stored in Cloudflare R2 and posted through [Upload-Post](https://upload-post.com)
+to TikTok, Instagram, YouTube and Facebook. Data lives in Firestore.
 
 ```bash
 npm install
-cp .env.example .env.local                  # fill in Firebase web + Admin credentials
+cp .env.example .env.local                  # fill in Firebase, R2, Upload-Post and CRON_SECRET
 npm run admin-emails -- add you@example.com # allow your email to sign in
 npm run dev                                 # http://localhost:3000
 ```
+
+## One-time setup
+
+1. **Firebase**: enable Authentication → Google provider. Add your domains (localhost, Vercel) under Authorized domains.
+2. **Cloudflare R2**: create a bucket and an API token with Object Read & Write. The browser uploads straight to R2
+   with presigned URLs, so add a CORS rule to the bucket:
+   ```json
+   [{ "AllowedOrigins": ["http://localhost:3000", "https://<your-app>.vercel.app"],
+      "AllowedMethods": ["PUT", "GET", "HEAD"], "AllowedHeaders": ["Content-Type"], "MaxAgeSeconds": 3600 }]
+   ```
+   Optional: connect a public/custom domain and set `R2_PUBLIC_BASE_URL`. Without it, posts can be scheduled at most
+   6 days ahead (presigned links expire after 7 days).
+3. **Google Drive import**: in the Google Cloud project behind Firebase, enable the **Google Picker API** and the
+   **Google Drive API**. The browser API key must allow the Picker API (or set `NEXT_PUBLIC_GOOGLE_PICKER_API_KEY`).
+   The app asks for the `drive.file` scope only, so users see just the files they pick.
+4. **Upload-Post**: Basic plan or higher (the Free plan has no TikTok). Create one profile, connect the 4 accounts
+   (Instagram must be a Business/Creator account, Facebook a Page) and put the profile name in `UPLOAD_POST_USER`.
+5. **Vercel**: add all env vars. `vercel.json` runs `/api/cron/sync-posts` once a day (Hobby plan limit); the cron
+   authenticates with `CRON_SECRET`.
+
+## Posting flow
+
+1. **New post** (`/compose`): pick a video from the computer, Google Drive, or the library. All 4 platforms are selected by default.
+2. The video is always uploaded to R2 first, because Upload-Post needs a URL to fetch and Vercel limits request bodies to 4.5 MB.
+   Computer uploads go browser → R2 directly; Drive files are streamed server → R2 (up to 4 GB, MP4 only).
+3. **"Save this video to the library"** decides what happens to the file:
+   - **On**: the video stays in the library and can be reused.
+   - **Off**: the file is temporary. It is deleted once every platform has published, or 7 days after the last
+     activity if some failed (time to retry). Uploads that are never posted are removed after 24 hours.
+4. `POST /api/posts` sends one Upload-Post request for all selected platforms (post now or scheduled). The post page
+   polls `/api/posts/[id]/sync` every 10 s while it is in progress; the posts list syncs every 30 s; the daily cron
+   catches the rest and cleans up temporary files. Failed platforms can be retried from the post page.
 
 ## Sign-in and access
 
@@ -17,29 +50,24 @@ npm run dev                                 # http://localhost:3000
 - Only emails in Firestore **`config/access` → `admin-emails`** (string array) can sign in. Manage it with
   `npm run admin-emails -- list | add <email…> | remove <email…>`. Removing an email blocks that person on their next request.
 - Each sign-in creates or updates **`users/{uid}`** (email, displayName, photoURL, provider, createdAt, lastLoginAt, loginCount).
-- Flow: Google popup (Firebase client SDK) → ID token → `POST /api/auth/session` verifies it, checks the allowlist,
-  writes `users/{uid}` and sets an httpOnly Firebase **session cookie** (5 days). Sign out: `DELETE /api/auth/session`.
-- `proxy.ts` only checks that the cookie exists (fast redirect). `lib/auth/session.ts` does the real check in the
-  `(app)` layout: cookie signature, revocation and the allowlist.
+- `proxy.ts` only checks that the session cookie exists (fast redirect). `lib/auth/session.ts` does the real check in the
+  `(app)` layout, and `withUser` (`lib/server/api.ts`) does it for API routes.
 - `firestore.rules` denies all client access; the app reads Firestore only through the Admin SDK on the server.
-  Deploy it with the Firebase CLI or paste it into the Firebase console.
 
-## Pages (architecture §4.1)
+## Pages
 
 | Route | What it shows |
 |---|---|
 | `/login`, `/pending` | Google sign-in, and the "Access pending" screen for people not on the allowlist |
-| `/library` | Video grid, search, tag and status filters, upload dialog (drag & drop, MP4 check), mock Google Drive picker |
-| `/library/[videoId]` | Preview, edit title and tags, file details, posts that used the video, delete (admin) |
-| `/compose?videoId=` | Video, platforms, default and per-platform captions, YouTube and TikTok options, post now or schedule, phone preview |
-| `/posts` | Post history with status tabs and filters (platform, member, date range, search) |
-| `/posts/[postId]` | Per-platform status, live links, errors, retry failed platforms, Upload-Post IDs |
-
-Use the user menu (top right) to preview the app as **admin**, **editor** or **viewer**.
+| `/library` | Saved videos, search and filters, upload from the computer or Google Drive |
+| `/library/[videoId]` | Player, edit title and tags, posts that used the video, delete |
+| `/compose?videoId=` | Video source, platforms, captions, YouTube and TikTok options, post now or schedule |
+| `/posts` | Post history with status tabs and filters |
+| `/posts/[postId]` | Per-platform status, links, errors, retry failed platforms, Upload-Post IDs |
 
 ## Where things live
 
-- `lib/types.ts`: types matching the Firestore model (§5)
-- `lib/mock-data.ts`: seed members, videos, posts, settings and Drive files
-- `components/store/MockStore.tsx`: in-memory store. Each action stands in for one `/api/*` route (§7) and simulates upload progress, Drive import and Upload-Post status changes. Replace these with real API calls when the backend is built.
+- `lib/types.ts`, `lib/schemas.ts`: Firestore model and request validation (zod)
+- `lib/server/`: R2, Google Drive, Upload-Post clients and the video/post services used by `app/api/*`
+- `lib/client/`: `apiFetch` + SWR hooks, upload/Drive ingest, Google Picker
 - `components/providers/AppProviders.tsx`: MUI theme + Emotion cache. MUI styles go into the `mui` CSS layer, so Tailwind utilities override them (see `app/globals.css`).

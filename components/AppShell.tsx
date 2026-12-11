@@ -7,26 +7,23 @@ import MenuIcon from "@mui/icons-material/Menu";
 import VideoLibraryOutlinedIcon from "@mui/icons-material/VideoLibraryOutlined";
 import Avatar from "@mui/material/Avatar";
 import Button from "@mui/material/Button";
-import Chip from "@mui/material/Chip";
 import Divider from "@mui/material/Divider";
 import Drawer from "@mui/material/Drawer";
 import IconButton from "@mui/material/IconButton";
 import ListItemIcon from "@mui/material/ListItemIcon";
-import ListItemText from "@mui/material/ListItemText";
-import ListSubheader from "@mui/material/ListSubheader";
 import Menu from "@mui/material/Menu";
 import MenuItem from "@mui/material/MenuItem";
 import Typography from "@mui/material/Typography";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Suspense, useState, type ReactNode } from "react";
-import { useStore } from "@/components/store/MockStore";
+import { useSessionUser } from "@/components/auth/SessionProvider";
 import { signOutSession } from "@/lib/auth/client";
-import type { Role } from "@/lib/types";
+import { useConfig } from "@/lib/client/api";
 
 const NAV = [
   { href: "/library", label: "Library", Icon: VideoLibraryOutlinedIcon },
-  { href: "/compose", label: "Compose", Icon: AddCircleOutlineIcon, needs: "post" as const },
+  { href: "/compose", label: "New post", Icon: AddCircleOutlineIcon },
   { href: "/posts", label: "Posts", Icon: HistoryIcon },
 ];
 
@@ -42,10 +39,9 @@ function initials(name: string) {
 }
 
 function NavLinks({ active, onNavigate }: { active: string | null; onNavigate?: () => void }) {
-  const { can } = useStore();
   return (
     <nav className="flex flex-col gap-1 px-3">
-      {NAV.filter((n) => !n.needs || can[n.needs]).map(({ href, label, Icon }) => {
+      {NAV.map(({ href, label, Icon }) => {
         const isActive = active?.startsWith(href);
         return (
           <Link
@@ -70,8 +66,7 @@ function ActiveNavLinks(props: { onNavigate?: () => void }) {
 }
 
 function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
-  const { settings, posts } = useStore();
-  const scheduled = posts.filter((p) => p.status === "scheduled").length;
+  const { data: config } = useConfig();
   return (
     <div className="flex h-full flex-col bg-slate-900 text-white">
       <Link href="/library" className="flex items-center gap-2.5 px-6 py-5">
@@ -89,10 +84,7 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
       <div className="mt-auto space-y-3 p-4">
         <div className="rounded-xl bg-white/5 p-3 text-xs text-slate-300">
           <div className="mb-1 font-semibold text-white">Upload-Post profile</div>
-          <div className="font-mono">{settings.uploadPostUser}</div>
-          <div className="mt-2 text-slate-400">
-            {scheduled} scheduled post{scheduled === 1 ? "" : "s"}
-          </div>
+          <div className="font-mono">{config?.uploadPostUser ?? "…"}</div>
         </div>
       </div>
     </div>
@@ -100,7 +92,7 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
 }
 
 function UserMenu() {
-  const { me, setMyRole } = useStore();
+  const me = useSessionUser();
   const router = useRouter();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const [signingOut, setSigningOut] = useState(false);
@@ -125,7 +117,7 @@ function UserMenu() {
       >
         <span className="hidden text-left sm:block">
           <span className="block text-sm leading-tight">{me.displayName}</span>
-          <span className="block text-xs font-normal capitalize text-slate-500">{me.role}</span>
+          <span className="block text-xs font-normal text-slate-500">{me.email}</span>
         </span>
       </Button>
       <Menu anchorEl={anchor} open={!!anchor} onClose={() => setAnchor(null)} slotProps={{ paper: { sx: { minWidth: 240 } } }}>
@@ -135,20 +127,6 @@ function UserMenu() {
             {me.email}
           </Typography>
         </div>
-        <Divider />
-        <ListSubheader sx={{ lineHeight: "32px" }}>Preview as role (mock)</ListSubheader>
-        {(["admin", "editor", "viewer"] as Role[]).map((r) => (
-          <MenuItem
-            key={r}
-            selected={me.role === r}
-            onClick={() => {
-              setMyRole(r);
-              setAnchor(null);
-            }}
-          >
-            <ListItemText primary={<span className="capitalize">{r}</span>} />
-          </MenuItem>
-        ))}
         <Divider />
         <MenuItem onClick={signOut} disabled={signingOut}>
           <ListItemIcon>
@@ -163,7 +141,6 @@ function UserMenu() {
 
 export function AppShell({ children }: { children: ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
-  const { me } = useStore();
   return (
     <div className="flex min-h-screen">
       <aside className="hidden shrink-0 lg:block" style={{ width: SIDEBAR_WIDTH }}>
@@ -180,8 +157,6 @@ export function AppShell({ children }: { children: ReactNode }) {
           <IconButton className="lg:!hidden" onClick={() => setMobileOpen(true)} aria-label="Open navigation">
             <MenuIcon />
           </IconButton>
-          <Chip size="small" label="Mock data" color="warning" variant="outlined" />
-          {me.role === "viewer" && <Chip size="small" label="Read-only" variant="outlined" />}
           <div className="ml-auto">
             <UserMenu />
           </div>

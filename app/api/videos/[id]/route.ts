@@ -1,0 +1,21 @@
+import { NextResponse } from "next/server";
+import { ApiError, parseJson, withUser } from "@/lib/server/api";
+import { getVideo, removeFromLibrary, updateVideo } from "@/lib/server/videos";
+import { updateVideoSchema } from "@/lib/schemas";
+
+type Ctx = RouteContext<"/api/videos/[id]">;
+
+export const GET = withUser(async (_request, _user, ctx: Ctx) => {
+  const video = await getVideo((await ctx.params).id);
+  if (!video) throw new ApiError(404, "Video not found.");
+  return NextResponse.json(video);
+});
+
+export const PATCH = withUser(async (request, _user, ctx: Ctx) =>
+  NextResponse.json(await updateVideo((await ctx.params).id, await parseJson(request, updateVideoSchema))),
+);
+
+export const DELETE = withUser(async (_request, _user, ctx: Ctx) => {
+  await removeFromLibrary((await ctx.params).id);
+  return NextResponse.json({ ok: true });
+});

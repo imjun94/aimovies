@@ -22,6 +22,7 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Everything except the session endpoint, Next.js internals and static files.
-  matcher: ["/((?!api/auth/|_next/static|_next/image|favicon.ico|.*\\.[\\w]+$).*)"],
+  // Everything except the session endpoint, cron, Next.js internals and static files.
+  // /api/cron/ authenticates with CRON_SECRET instead of a session cookie.
+  matcher: ["/((?!api/auth/|api/cron/|_next/static|_next/image|favicon.ico|.*\\.[\\w]+$).*)"],
 };

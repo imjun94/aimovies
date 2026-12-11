@@ -3,7 +3,6 @@ import type { Post, PostStatus, PostTarget, Platform, TargetStatus, VideoStatus 
 type ChipColor = "default" | "primary" | "secondary" | "success" | "warning" | "error" | "info";
 
 export const postStatusMeta: Record<PostStatus, { label: string; color: ChipColor }> = {
-  draft: { label: "Draft", color: "default" },
   submitting: { label: "Submitting", color: "info" },
   submitted: { label: "Processing", color: "info" },
   scheduled: { label: "Scheduled", color: "secondary" },
@@ -26,19 +25,22 @@ export const videoStatusMeta: Record<VideoStatus, { label: string; color: ChipCo
   failed: { label: "Failed", color: "error" },
 };
 
-/** Overall status derived from targets, per architecture §10 step 4. */
-export function deriveOverallStatus(post: Post): PostStatus {
+/** Posts whose platforms are still publishing (or waiting for their schedule). */
+export const OPEN_POST_STATUSES: PostStatus[] = ["submitting", "submitted", "scheduled"];
+
+export const isOpenTarget = (t: PostTarget | undefined) => t?.status === "pending" || t?.status === "processing";
+
+/** Overall status from the per-platform targets (architecture §10, step 4). */
+export function deriveOverallStatus(post: Pick<Post, "targets" | "scheduledAt">): PostStatus {
   const targets = Object.values(post.targets) as PostTarget[];
-  if (targets.length === 0) return post.status;
   const published = targets.filter((t) => t.status === "published").length;
   const failed = targets.filter((t) => t.status === "failed").length;
-  if (published === targets.length) return "published";
-  if (failed === targets.length) return "failed";
-  if (published > 0 && published + failed === targets.length) return "partially_published";
-  return post.scheduledAt && post.status === "scheduled" ? "scheduled" : "submitted";
+  if (targets.length > 0 && published === targets.length) return "published";
+  if (targets.length > 0 && failed === targets.length) return "failed";
+  if (targets.length > 0 && published + failed === targets.length) return "partially_published";
+  const waitingForSchedule = post.scheduledAt && Date.parse(post.scheduledAt) > Date.now() && targets.every((t) => t.status !== "processing" && t.status !== "published");
+  return waitingForSchedule ? "scheduled" : "submitted";
 }
-
-export const OPEN_POST_STATUSES: PostStatus[] = ["submitted", "scheduled", "partially_published"];
 
 export function failedPlatforms(post: Post): Platform[] {
   return (Object.entries(post.targets) as [Platform, PostTarget][])

@@ -2,12 +2,7 @@ import "server-only";
 import { cert, getApps, initializeApp, type App } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
-
-function requireEnv(name: string): string {
-  const value = process.env[name];
-  if (!value) throw new Error(`Missing environment variable ${name}. See .env.example.`);
-  return value;
-}
+import { requireEnv } from "@/lib/server/env";
 
 function adminApp(): App {
   // Reuse the app across hot reloads and route invocations.

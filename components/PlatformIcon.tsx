@@ -15,7 +15,7 @@ function TikTokIcon(props: SvgIconProps) {
   );
 }
 
-export const PLATFORMS: Platform[] = ["tiktok", "instagram", "youtube", "facebook"];
+export { PLATFORMS } from "@/lib/types";
 
 export const platformMeta: Record<Platform, { label: string; color: string; Icon: ComponentType<SvgIconProps> }> = {
   tiktok: { label: "TikTok", color: "#111827", Icon: TikTokIcon },

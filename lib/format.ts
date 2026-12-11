@@ -1,4 +1,5 @@
-import { TIMEZONE } from "./mock-data";
+/** Display timezone. Matches APP_TIMEZONE on the server. */
+export const TIMEZONE = "Asia/Ho_Chi_Minh";
 
 const dateTimeFmt = new Intl.DateTimeFormat("en-GB", {
   timeZone: TIMEZONE,
@@ -40,9 +41,9 @@ export function thumbGradient(id: string): string {
   return `linear-gradient(135deg, hsl(${h} 70% 55%), hsl(${(h + 50) % 360} 75% 40%))`;
 }
 
-export function newId(prefix: "v" | "p"): string {
-  const chars = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
-  let s = "";
-  for (let i = 0; i < 10; i++) s += chars[Math.floor(Math.random() * chars.length)];
-  return `${prefix}_${s}`;
-}
+export const titleFromFileName = (name: string) =>
+  name
+    .replace(/\.[^.]+$/, "")
+    .replace(/[-_]+/g, " ")
+    .trim()
+    .replace(/^\w/, (c) => c.toUpperCase()) || "Untitled video";
