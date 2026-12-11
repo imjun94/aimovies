@@ -146,8 +146,11 @@ export interface ArchiveVideo {
   status: ArchiveVideoStatus;
   driveFileId: string | null;
   driveUrl: string | null;
-  /** The <Genre>/<Name> folder the file is in; null for uploads made before it was recorded. */
-  driveFolderId: string | null;
+  /** The <Genre>/<Name>/<Episode> folder holding the video and its cover; null for older uploads (a sheet sync moves them in). */
+  episodeFolderId: string | null;
+  /** Cover image in the episode folder, when one was uploaded. */
+  coverFileId: string | null;
+  coverUrl: string | null;
   /** Logged in the archive sheet. Stays false if writing the row failed; completing again retries it. */
   inSheet: boolean;
   createdBy: string;

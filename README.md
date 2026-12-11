@@ -63,14 +63,22 @@ npm run dev                                 # http://localhost:3000
 
 `/archive` uploads videos to the team's Google Drive, separate from the R2 library (not used for posting).
 
-1. Choose the video from the computer (any `video/*` file, no app size limit) and enter **Genre** (Thể loại), **Name**, **Episode** and **Description**, in any order. Genre and Name are dropdowns of earlier values with a "Thêm mới" option.
-2. The server opens a resumable Drive upload session in `GU Team Videos/<Genre>/<Name>/` (file named `<Episode>.<ext>`, the
-   description as the Drive file description, `appProperties.videoId` = the Firestore id). The browser sends the file to
-   Drive in 32 MiB chunks and resumes after network errors.
-3. `POST /api/archive/videos/[id]/complete` finds the file by `appProperties.videoId` and appends a row to the sheet:
-   `ID video | Thể loại | Tên phim | Tập | Mô tả | Tên file | Dung lượng | Link Drive | Người tải lên | Thời gian tải lên`.
-   If the row fails, the video shows **Add to sheet** to retry. Firestore `archiveVideos/{id}` keeps the same data, so
-   the sheet's **Video ID** column matches each row back to the app.
+1. Choose the video from the computer (any `video/*` file, no app size limit), optionally a **cover image** (JPG, PNG or
+   WebP, up to 20 MB), and enter **Genre** (Thể loại), **Name**, **Episode** and **Description**, in any order. Genre and
+   Name are dropdowns of earlier values with a "Thêm mới" option.
+2. The server opens resumable Drive upload sessions in the episode folder `GU Team Videos/<Genre>/<Name>/<Episode>/`:
+   the video as `<Episode>.<ext>` (description as the Drive file description) and the cover as `Ảnh bìa.<ext>`. Both
+   carry `appProperties.videoId` = the Firestore id; the cover also has `kind=cover`. The browser sends the cover, then
+   the video, to Drive in 32 MiB chunks and resumes after network errors.
+3. `POST /api/archive/videos/[id]/complete` finds the files by `appProperties.videoId` and appends a row to the sheet:
+   `ID video | Thể loại | Tên phim | Tập | Mô tả | Tên file | Dung lượng | Link Drive | Người tải lên | Thời gian tải lên | Link ảnh bìa`
+   (older sheets get the missing header added). If the row fails, the video shows **Add to sheet** to retry. Firestore
+   `archiveVideos/{id}` keeps the same data, so the sheet's **ID video** column matches each row back to the app.
+4. **Đồng bộ từ sheet** (`POST /api/archive/sync`) pulls edits made in the sheet back: rows are matched by **ID video**,
+   and **Thể loại**, **Tên phim**, **Tập**, **Mô tả** (found by header, any column order) update the app. The Drive files
+   follow: the video is renamed to the episode and its description updated, and video and cover move to
+   `<Genre>/<Name>/<Episode>/`. Uploads from before episode folders are moved in on the first sync. Rows deleted from
+   the sheet leave the app as is; invalid rows are skipped and reported.
 
 ## Team chat
 
@@ -85,11 +93,6 @@ the team members and their online status on the left and the team's single conve
   claim `chat: true`). Publish `database.rules.json` in Firebase console → Realtime Database → Rules; the rules
   require that claim, so other Google accounts can't read or write.
 - Members come from `GET /api/chat/users`: allow-listed people in Firestore `users` (signed in at least once).
-
-4. **Đồng bộ từ sheet** (`POST /api/archive/sync`) pulls edits made in the sheet back: rows are matched by **ID video**,
-   and **Thể loại**, **Tên phim**, **Tập**, **Mô tả** (found by header, any column order) update the app. The Drive file
-   follows: renamed to the episode, description updated, moved to `<Genre>/<Name>/`. Rows deleted from the sheet leave
-   the app as is; invalid rows are skipped and reported.
 
 ## Activity toasts
 

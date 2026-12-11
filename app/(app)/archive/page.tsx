@@ -7,6 +7,7 @@ import CloudUploadOutlinedIcon from "@mui/icons-material/CloudUploadOutlined";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlined";
 import ErrorOutlineIcon from "@mui/icons-material/ErrorOutlineOutlined";
 import FolderOutlinedIcon from "@mui/icons-material/FolderOutlined";
+import ImageOutlinedIcon from "@mui/icons-material/ImageOutlined";
 import OpenInNewIcon from "@mui/icons-material/OpenInNew";
 import SearchIcon from "@mui/icons-material/Search";
 import SyncIcon from "@mui/icons-material/Sync";
@@ -83,6 +84,7 @@ export default function ArchivePage() {
       <PageHeader
         title="Kho Drive"
         subtitle="Video được lưu trong Google Drive của team. Mỗi lần tải lên đều được ghi vào Google Sheet, kèm ID video."
+        actionsPlacement="below"
         actions={
           <>
             {archive?.sheetUrl && (
@@ -111,7 +113,7 @@ export default function ArchivePage() {
         }
       />
 
-      <ArchiveUploadDialog open={adding} onClose={() => setAdding(false)} onUpload={(file, details) => void upload(file, details)} />
+      <ArchiveUploadDialog open={adding} onClose={() => setAdding(false)} onUpload={(file, cover, details) => void upload(file, cover, details)} />
 
       {archiveError ? (
         <Alert severity="error" className="!mb-6">
@@ -280,6 +282,13 @@ function ArchiveTable({ videos, onChanged }: { videos: ArchiveVideo[]; onChanged
                   )}
                 </TableCell>
                 <TableCell align="right" className="whitespace-nowrap">
+                  {v.coverUrl && (
+                    <Tooltip title="Xem ảnh bìa">
+                      <IconButton size="small" href={v.coverUrl} target="_blank" rel="noopener">
+                        <ImageOutlinedIcon fontSize="small" />
+                      </IconButton>
+                    </Tooltip>
+                  )}
                   {v.driveUrl && (
                     <Tooltip title="Mở trong Google Drive">
                       <IconButton size="small" href={v.driveUrl} target="_blank" rel="noopener">

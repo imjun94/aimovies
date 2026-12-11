@@ -9,6 +9,11 @@ export const DEFAULT_MAX_UPLOAD_BYTES = 4_000_000_000;
 export const UPLOAD_LIMIT_CEILING_BYTES = 5_000_000_000;
 export const UPLOAD_LIMIT_FLOOR_BYTES = 100_000_000;
 export const ALLOWED_VIDEO_TYPES = ["video/mp4"] as const;
+/** Cover images for the Drive archive. */
+export const COVER_ACCEPT = "image/jpeg,image/png,image/webp";
+const COVER_TYPE = /^image\/(jpeg|png|webp)$/;
+export const MAX_COVER_BYTES = 20_000_000;
+export const isCoverType = (type: string) => COVER_TYPE.test(type);
 
 const platform = z.enum(PLATFORMS);
 
@@ -43,6 +48,14 @@ export const archiveUploadSchema = videoDetailsSchema.extend({
   fileName: z.string().min(1).max(255),
   contentType: z.string().regex(/^video\//, { message: "Hãy chọn một file video" }),
   sizeBytes: z.number().int().positive(),
+  /** Optional cover image, stored next to the video in its episode folder. */
+  cover: z
+    .object({
+      fileName: z.string().min(1).max(255),
+      contentType: z.string().regex(COVER_TYPE, { message: "Ảnh bìa phải là JPG, PNG hoặc WebP" }),
+      sizeBytes: z.number().int().positive().max(MAX_COVER_BYTES, { message: "Ảnh bìa tối đa 20 MB" }),
+    })
+    .nullable(),
 });
 export type ArchiveUploadInput = z.infer<typeof archiveUploadSchema>;
 

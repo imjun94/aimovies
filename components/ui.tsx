@@ -11,15 +11,19 @@ export function PageHeader({
   title,
   subtitle,
   actions,
+  actionsPlacement = "inline",
   breadcrumb,
 }: {
   title: ReactNode;
   subtitle?: ReactNode;
   actions?: ReactNode;
+  /** "below": actions on their own row, aligned right (for headers with many actions). */
+  actionsPlacement?: "inline" | "below";
   breadcrumb?: ReactNode;
 }) {
+  const layout = actionsPlacement === "below" ? "flex flex-col gap-3" : "flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between";
   return (
-    <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+    <div className={`mb-6 ${layout}`}>
       <div className="min-w-0">
         {breadcrumb && <div className="mb-1">{breadcrumb}</div>}
         <Typography variant="h5" component="h1" className="truncate">
@@ -31,7 +35,7 @@ export function PageHeader({
           </Typography>
         )}
       </div>
-      {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
+      {actions && <div className={`flex flex-wrap gap-2 ${actionsPlacement === "below" ? "justify-end" : ""}`}>{actions}</div>}
     </div>
   );
 }

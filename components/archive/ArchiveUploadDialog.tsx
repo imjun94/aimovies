@@ -1,6 +1,7 @@
 "use client";
 
 import CloudUploadOutlinedIcon from "@mui/icons-material/CloudUploadOutlined";
+import ImageOutlinedIcon from "@mui/icons-material/ImageOutlined";
 import MovieOutlinedIcon from "@mui/icons-material/MovieOutlined";
 import Button from "@mui/material/Button";
 import Dialog from "@mui/material/Dialog";
@@ -9,23 +10,81 @@ import DialogContent from "@mui/material/DialogContent";
 import DialogTitle from "@mui/material/DialogTitle";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { detailsComplete, EMPTY_DETAILS, trimDetails, VideoDetailsFields } from "@/components/VideoDetailsFields";
 import { useNotify } from "@/components/providers/ToastProvider";
 import type { ArchiveDetails } from "@/lib/client/archive-upload";
 import { formatBytes } from "@/lib/format";
+import { COVER_ACCEPT, isCoverType, MAX_COVER_BYTES } from "@/lib/schemas";
 
 const EMPTY: ArchiveDetails = { ...EMPTY_DETAILS, description: "" };
 
+/** Optional cover image: a thumbnail of the pick, or a button to choose one. */
+function CoverPicker({ cover, onChange }: { cover: File | null; onChange: (cover: File | null) => void }) {
+  const notify = useNotify();
+  const input = useRef<HTMLInputElement>(null);
+  const [preview, setPreview] = useState<string | null>(null);
+  useEffect(() => {
+    if (!cover) return;
+    const reader = new FileReader();
+    reader.onload = () => setPreview(reader.result as string);
+    reader.readAsDataURL(cover);
+    return () => reader.abort();
+  }, [cover]);
+
+  const choose = (picked: File | undefined) => {
+    if (!picked) return;
+    if (!isCoverType(picked.type)) notify(`“${picked.name}” không phải ảnh JPG, PNG hoặc WebP.`, "error");
+    else if (picked.size > MAX_COVER_BYTES) notify("Ảnh bìa tối đa 20 MB.", "error");
+    else onChange(picked);
+  };
+
+  return (
+    <div className="flex items-center gap-3 rounded-xl border border-slate-200 p-3">
+      <div className="flex h-16 w-28 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-slate-100">
+        {cover && preview ? (
+          // eslint-disable-next-line @next/next/no-img-element -- local data URL, nothing to optimize
+          <img src={preview} alt="Ảnh bìa đã chọn" className="h-full w-full object-cover" />
+        ) : (
+          <ImageOutlinedIcon className="text-slate-400" />
+        )}
+      </div>
+      <div className="min-w-0 flex-1">
+        <div className="text-sm font-medium">Ảnh bìa</div>
+        <div className="truncate text-xs text-slate-500">{cover ? `${cover.name} · ${formatBytes(cover.size)}` : "Không bắt buộc · JPG, PNG, WebP, tối đa 20 MB"}</div>
+      </div>
+      {cover && (
+        <Button size="small" color="inherit" onClick={() => onChange(null)}>
+          Bỏ
+        </Button>
+      )}
+      <Button size="small" onClick={() => input.current?.click()}>
+        {cover ? "Đổi ảnh" : "Chọn ảnh"}
+      </Button>
+      <input
+        ref={input}
+        type="file"
+        accept={COVER_ACCEPT}
+        hidden
+        onChange={(e) => {
+          choose(e.target.files?.[0]);
+          e.target.value = "";
+        }}
+      />
+    </div>
+  );
+}
+
 /**
- * One video for the Drive archive: the file from the computer plus genre, name, episode and description
- * (they go into Drive and the log sheet), in any order. The upload runs on the page, so the
+ * One video for the Drive archive: the file from the computer, an optional cover, plus genre, name,
+ * episode and description (they go into Drive and the log sheet), in any order. The upload runs on the page, so the
  * dialog closes as soon as it starts.
  */
-export function ArchiveUploadDialog({ open, onClose, onUpload }: { open: boolean; onClose: () => void; onUpload: (file: File, details: ArchiveDetails) => void }) {
+export function ArchiveUploadDialog({ open, onClose, onUpload }: { open: boolean; onClose: () => void; onUpload: (file: File, cover: File | null, details: ArchiveDetails) => void }) {
   const notify = useNotify();
   const [details, setDetails] = useState<ArchiveDetails>(EMPTY);
   const [file, setFile] = useState<File | null>(null);
+  const [cover, setCover] = useState<File | null>(null);
   const [dragOver, setDragOver] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const ready = !!file && detailsComplete(details) && details.description.length <= 5000;
@@ -39,8 +98,9 @@ export function ArchiveUploadDialog({ open, onClose, onUpload }: { open: boolean
 
   const upload = () => {
     if (!file) return;
-    onUpload(file, { ...trimDetails(details), description: details.description.trim() });
+    onUpload(file, cover, { ...trimDetails(details), description: details.description.trim() });
     setFile(null);
+    setCover(null);
     setDetails(EMPTY);
     onClose();
   };
@@ -85,6 +145,7 @@ export function ArchiveUploadDialog({ open, onClose, onUpload }: { open: boolean
             <p className="mt-1 text-sm text-slate-500">Mọi định dạng video · không giới hạn dung lượng</p>
           </div>
         )}
+        <CoverPicker cover={cover} onChange={setCover} />
         <VideoDetailsFields value={details} onChange={(d) => setDetails({ ...details, ...d })} />
         <TextField
           label="Mô tả"
@@ -98,7 +159,7 @@ export function ArchiveUploadDialog({ open, onClose, onUpload }: { open: boolean
           slotProps={{ htmlInput: { maxLength: 5000 } }}
         />
         <Typography variant="caption" color="text.secondary" component="p">
-          Lưu thành GU Team Videos/&lt;thể loại&gt;/&lt;tên phim&gt;/&lt;tập&gt; trong Google Drive của team, và ghi thành một dòng trong sheet.
+          Video và ảnh bìa được lưu vào thư mục GU Team Videos/&lt;thể loại&gt;/&lt;tên phim&gt;/&lt;tập&gt; trong Google Drive của team, và ghi thành một dòng trong sheet.
         </Typography>
         <input
           ref={fileInput}

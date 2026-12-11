@@ -32,15 +32,25 @@ export function useArchiveUploads({ onDone }: { onDone?: (video: ArchiveVideo) =
   }, [running]);
 
   const upload = useCallback(
-    async (file: File, details: ArchiveDetails) => {
+    async (file: File, cover: File | null, details: ArchiveDetails) => {
       const key = crypto.randomUUID();
       setJobs((js) => [{ key, title: formatVideoTitle(details.name, details.episode), phase: "uploading", progress: 0, error: null, video: null }, ...js]);
       let created: ArchiveVideo | null = null;
       try {
-        const body: ArchiveUploadInput = { ...details, fileName: file.name, contentType: file.type, sizeBytes: file.size };
-        const { video, uploadUrl } = await apiFetch<{ video: ArchiveVideo; uploadUrl: string }>("/api/archive/videos", { body });
+        const body: ArchiveUploadInput = {
+          ...details,
+          fileName: file.name,
+          contentType: file.type,
+          sizeBytes: file.size,
+          cover: cover && { fileName: cover.name, contentType: cover.type, sizeBytes: cover.size },
+        };
+        const { video, uploadUrl, coverUploadUrl } = await apiFetch<{ video: ArchiveVideo; uploadUrl: string; coverUploadUrl: string | null }>("/api/archive/videos", { body });
         created = video;
-        await uploadResumable(uploadUrl, file, (progress) => update(key, { progress }));
+        // One progress bar for both files, weighted by size. The small cover goes first.
+        const coverBytes = cover && coverUploadUrl ? cover.size : 0;
+        const total = file.size + coverBytes;
+        if (cover && coverUploadUrl) await uploadResumable(coverUploadUrl, cover, (p) => update(key, { progress: Math.floor((p * coverBytes) / total) }));
+        await uploadResumable(uploadUrl, file, (p) => update(key, { progress: Math.min(99, Math.floor((coverBytes * 100 + p * file.size) / total)) }));
         update(key, { phase: "finishing", progress: 100 });
         const done = await apiFetch<ArchiveVideo>(`/api/archive/videos/${video.id}/complete`, { method: "POST" });
         update(key, { phase: "done", video: done });

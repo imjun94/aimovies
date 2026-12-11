@@ -16,7 +16,9 @@ import { ARCHIVE_DRIVE, completeDriveLink, driveAccessToken, getDriveLink, isDri
  *
  *   GU Team Videos/            (folder the app creates in that account's My Drive)
  *     GU Team Videos log       (the sheet: one row per video, "ID video" = the Firestore id)
- *     <Genre>/<Name>/<Episode>.mp4
+ *     <Genre>/<Name>/<Episode>/
+ *       <Episode>.mp4
+ *       Ảnh bìa.jpg            (optional cover)
  *
  * The app only has the drive.file scope, so it sees just what it created. The browser sends the
  * file straight to Drive through a resumable upload session the server opens, so no size limit of
@@ -30,7 +32,9 @@ const FOLDER_MIME = "application/vnd.google-apps.folder";
 const SHEET_MIME = "application/vnd.google-apps.spreadsheet";
 const ROOT_FOLDER_NAME = "GU Team Videos";
 const SHEET_NAME = "GU Team Videos log";
-export const SHEET_HEADERS = ["ID video", "Thể loại", "Tên phim", "Tập", "Mô tả", "Tên file", "Dung lượng", "Link Drive", "Người tải lên", "Thời gian tải lên"];
+export const SHEET_HEADERS = ["ID video", "Thể loại", "Tên phim", "Tập", "Mô tả", "Tên file", "Dung lượng", "Link Drive", "Người tải lên", "Thời gian tải lên", "Link ảnh bìa"];
+/** appProperties.kind on the cover file; the video file has none (uploads before covers existed). */
+const COVER_KIND = "cover";
 
 /** Where the folder and sheet are, for the account in `config/drive-archive-link`. */
 const workspaceDoc = () => adminDb().collection("config").doc("drive-archive");
@@ -165,7 +169,7 @@ export async function getDriveArchive(): Promise<DriveArchive> {
 
 const toArchiveVideo = (snap: DocumentSnapshot): ArchiveVideo => {
   const video = fromSnapshot<ArchiveVideo>(snap);
-  return { ...video, genre: video.genre ?? "", driveFolderId: video.driveFolderId ?? null };
+  return { ...video, genre: video.genre ?? "", episodeFolderId: video.episodeFolderId ?? null, coverFileId: video.coverFileId ?? null, coverUrl: video.coverUrl ?? null };
 };
 
 export async function listArchiveVideos(): Promise<ArchiveVideo[]> {
@@ -173,42 +177,62 @@ export async function listArchiveVideos(): Promise<ArchiveVideo[]> {
   return snap.docs.map(toArchiveVideo);
 }
 
-/** The <Genre>/<Name> folder inside the archive folder, created on first use. */
-async function seriesFolder(details: { genre: string; name: string }, rootId: string, accessToken: string): Promise<string> {
-  return childFolder(details.name, await childFolder(details.genre, rootId, accessToken), accessToken);
+/** The <Genre>/<Name>/<Episode> folder inside the archive folder, created on first use. */
+async function episodeFolder(details: { genre: string; name: string; episode: string }, rootId: string, accessToken: string): Promise<string> {
+  const genre = await childFolder(details.genre, rootId, accessToken);
+  const series = await childFolder(details.name, genre, accessToken);
+  return childFolder(details.episode, series, accessToken);
 }
 
+const extension = (fileName: string, fallback: string) => /\.[a-z0-9]{1,5}$/i.exec(fileName)?.[0].toLowerCase() ?? fallback;
+
 /** "Tập 1" + "clip.MP4" → "Tập 1.mp4". */
-function driveFileName(episode: string, uploadedName: string): string {
-  const ext = /\.[a-z0-9]{1,5}$/i.exec(uploadedName)?.[0].toLowerCase() ?? ".mp4";
-  return `${episode}${ext}`;
+const driveFileName = (episode: string, uploadedName: string) => `${episode}${extension(uploadedName, ".mp4")}`;
+
+/** "poster.PNG" → "Ảnh bìa.png". */
+const coverFileName = (uploadedName: string) => `Ảnh bìa${extension(uploadedName, ".jpg")}`;
+
+interface DriveFile {
+  id: string;
+  size?: string;
+  webViewLink?: string;
+  appProperties?: Record<string, string>;
+}
+
+const viewUrl = (file: DriveFile) => file.webViewLink ?? `https://drive.google.com/file/d/${file.id}/view`;
+
+/** Files this app uploaded for one archive video: the video itself and, if any, its cover. */
+async function filesOf(videoId: string, accessToken: string): Promise<{ video?: DriveFile; cover?: DriveFile }> {
+  const query = `appProperties has { key='videoId' and value=${q(videoId)} } and trashed = false`;
+  const { data } = await google<{ files: DriveFile[] }>(`${DRIVE_FILES}?q=${encodeURIComponent(query)}&fields=files(id,size,webViewLink,appProperties)&pageSize=10`, accessToken);
+  const isCover = (f: DriveFile) => f.appProperties?.kind === COVER_KIND;
+  return { video: data.files.find((f) => !isCover(f)), cover: data.files.find(isCover) };
 }
 
 /**
- * Step 1: create the doc and open a resumable upload session in the series folder. Drive only
- * answers the browser's chunk uploads (CORS) when the session was opened with the page's Origin.
+ * A resumable upload session the browser sends the file to. Drive only answers the browser's
+ * chunk uploads (CORS) when the session was opened with the page's Origin.
  */
-export async function createArchiveUpload(user: SessionUser, input: ArchiveUploadInput, origin: string): Promise<{ video: ArchiveVideo; uploadUrl: string }> {
-  const { accessToken, workspace } = await archiveSession();
-  const parent = await seriesFolder(input, workspace.folderId, accessToken);
-  const ref = archiveVideosCol().doc();
-
+async function openUploadSession(
+  accessToken: string,
+  origin: string,
+  file: { name: string; contentType: string; sizeBytes: number; parent: string; description?: string; appProperties: Record<string, string> },
+): Promise<string> {
   const res = await fetch(`${DRIVE_UPLOAD}?uploadType=resumable&fields=id`, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${accessToken}`,
       "Content-Type": "application/json; charset=UTF-8",
-      "X-Upload-Content-Type": input.contentType,
-      "X-Upload-Content-Length": String(input.sizeBytes),
+      "X-Upload-Content-Type": file.contentType,
+      "X-Upload-Content-Length": String(file.sizeBytes),
       Origin: origin,
     },
     body: JSON.stringify({
-      name: driveFileName(input.episode, input.fileName),
-      mimeType: input.contentType,
-      parents: [parent],
-      ...(input.description ? { description: input.description } : {}),
-      // Lets step 2 find the file without trusting anything the browser reports.
-      appProperties: { videoId: ref.id },
+      name: file.name,
+      mimeType: file.contentType,
+      parents: [file.parent],
+      ...(file.description ? { description: file.description } : {}),
+      appProperties: file.appProperties,
     }),
     cache: "no-store",
   });
@@ -217,6 +241,40 @@ export async function createArchiveUpload(user: SessionUser, input: ArchiveUploa
     console.error(`[drive-archive] resumable session → ${res.status}: ${await res.text().catch(() => "")}`);
     throw new ApiError(502, "Google Drive không nhận tệp tải lên. Vui lòng thử lại.");
   }
+  return uploadUrl;
+}
+
+/**
+ * Step 1: create the doc and open resumable upload sessions in the episode folder: one for the
+ * video and, when picked, one for the cover. appProperties tag both files with the video id, so
+ * step 2 finds them without trusting anything the browser reports.
+ */
+export async function createArchiveUpload(
+  user: SessionUser,
+  input: ArchiveUploadInput,
+  origin: string,
+): Promise<{ video: ArchiveVideo; uploadUrl: string; coverUploadUrl: string | null }> {
+  const { accessToken, workspace } = await archiveSession();
+  const parent = await episodeFolder(input, workspace.folderId, accessToken);
+  const ref = archiveVideosCol().doc();
+
+  const uploadUrl = await openUploadSession(accessToken, origin, {
+    name: driveFileName(input.episode, input.fileName),
+    contentType: input.contentType,
+    sizeBytes: input.sizeBytes,
+    parent,
+    description: input.description,
+    appProperties: { videoId: ref.id },
+  });
+  const coverUploadUrl = input.cover
+    ? await openUploadSession(accessToken, origin, {
+        name: coverFileName(input.cover.fileName),
+        contentType: input.cover.contentType,
+        sizeBytes: input.cover.sizeBytes,
+        parent,
+        appProperties: { videoId: ref.id, kind: COVER_KIND },
+      })
+    : null;
 
   const now = new Date();
   await ref.set({
@@ -231,20 +289,44 @@ export async function createArchiveUpload(user: SessionUser, input: ArchiveUploa
     status: "uploading",
     driveFileId: null,
     driveUrl: null,
-    driveFolderId: parent,
+    episodeFolderId: parent,
+    coverFileId: null,
+    coverUrl: null,
     inSheet: false,
     createdBy: user.uid,
     createdByName: user.displayName,
     createdAt: now,
     updatedAt: now,
   });
-  return { video: toArchiveVideo(await ref.get()), uploadUrl };
+  return { video: toArchiveVideo(await ref.get()), uploadUrl, coverUploadUrl };
 }
 
 const sheetTime = new Intl.DateTimeFormat("sv-SE", { timeZone: APP_TIMEZONE, dateStyle: "short", timeStyle: "short" });
 
+/** Sheets made before a column was added get its header, so the appended value isn't unlabeled. */
+async function addMissingHeaders(sheetId: string, accessToken: string): Promise<void> {
+  const { data } = await google<{ values?: string[][] }>(`${SHEETS}/${sheetId}/values/1:1`, accessToken);
+  const count = data.values?.[0]?.length ?? 0;
+  if (count === 0 || count >= SHEET_HEADERS.length) return;
+  const start = String.fromCharCode(65 + count); // the sheet has fewer than 26 columns here
+  await google(`${SHEETS}/${sheetId}/values/${start}1?valueInputOption=RAW`, accessToken, { method: "PUT", body: { values: [SHEET_HEADERS.slice(count)] } });
+}
+
 async function appendSheetRow(video: ArchiveVideo, sheetId: string, accessToken: string): Promise<void> {
-  const row = [video.id, video.genre, video.name, video.episode, video.description, video.fileName, formatBytes(video.sizeBytes), video.driveUrl ?? "", video.createdByName, sheetTime.format(new Date(video.createdAt))];
+  await addMissingHeaders(sheetId, accessToken);
+  const row = [
+    video.id,
+    video.genre,
+    video.name,
+    video.episode,
+    video.description,
+    video.fileName,
+    formatBytes(video.sizeBytes),
+    video.driveUrl ?? "",
+    video.createdByName,
+    sheetTime.format(new Date(video.createdAt)),
+    video.coverUrl ?? "",
+  ];
   // "A1" without a tab name = the first tab, so renaming it doesn't break logging. RAW: never parsed as formulas.
   await google(`${SHEETS}/${sheetId}/values/A1:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`, accessToken, { body: { values: [row] } });
 }
@@ -263,18 +345,15 @@ export async function completeArchiveUpload(id: string): Promise<ArchiveVideo> {
   const { accessToken, workspace } = await archiveSession();
 
   if (video.status === "uploading") {
-    const query = `appProperties has { key='videoId' and value=${q(id)} } and trashed = false`;
-    const { data } = await google<{ files: { id: string; size?: string; webViewLink?: string }[] }>(
-      `${DRIVE_FILES}?q=${encodeURIComponent(query)}&fields=files(id,size,webViewLink)&pageSize=1`,
-      accessToken,
-    );
-    const file = data.files[0];
+    const { video: file, cover } = await filesOf(id, accessToken);
     if (!file) throw new ApiError(400, "Việc tải lên Google Drive chưa hoàn tất. Vui lòng thử lại.");
     await ref.update({
       status: "ready",
       driveFileId: file.id,
-      driveUrl: file.webViewLink ?? `https://drive.google.com/file/d/${file.id}/view`,
+      driveUrl: viewUrl(file),
       sizeBytes: Number(file.size ?? video.sizeBytes),
+      coverFileId: cover?.id ?? null,
+      coverUrl: cover ? viewUrl(cover) : null,
       updatedAt: new Date(),
     });
     video = toArchiveVideo(await ref.get());
@@ -292,12 +371,22 @@ export async function completeArchiveUpload(id: string): Promise<ArchiveVideo> {
   }
 }
 
-/** Removes an upload that never finished (nothing reached Drive). Finished videos are managed in Drive. */
+/**
+ * Removes an upload that never finished. The video didn't reach Drive, but its cover may have
+ * (it goes first), so that is deleted too. Finished videos are managed in Drive.
+ */
 export async function deleteArchiveUpload(id: string): Promise<void> {
   const ref = archiveVideosCol().doc(id);
   const snap = await ref.get();
   if (!snap.exists) return;
   if (snap.get("status") !== "uploading") throw new ApiError(409, "Video này đã có trên Google Drive. Hãy xoá trên Drive và trong sheet.");
+  try {
+    const { accessToken } = await archiveSession();
+    const { cover } = await filesOf(id, accessToken);
+    if (cover) await google(`${DRIVE_FILES}/${encodeURIComponent(cover.id)}`, accessToken, { method: "DELETE" });
+  } catch (err) {
+    console.error(`[drive-archive] couldn't remove the cover of unfinished upload ${id}`, err);
+  }
   await ref.delete();
 }
 
@@ -315,7 +404,8 @@ const SYNC_COLUMNS: Record<"id" | keyof ArchiveEditable, string[]> = {
 /**
  * Pulls edits made in the sheet back into the app: rows are matched by "ID video", and genre,
  * name, episode and description are copied from the columns that exist. The Drive file follows:
- * renamed to the episode, its description updated, and moved to <Genre>/<Name>. Rows deleted
+ * renamed to the episode, its description updated, and moved with its cover to
+ * <Genre>/<Name>/<Episode>. Rows deleted
  * from the sheet leave the app untouched.
  */
 export async function syncFromSheet(user: SessionUser): Promise<SheetSyncResult> {
@@ -350,11 +440,11 @@ export async function syncFromSheet(user: SessionUser): Promise<SheetSyncResult>
     const next = parsed.data;
     const changed = (Object.keys(next) as (keyof ArchiveEditable)[]).some((k) => next[k] !== video[k]);
 
-    let driveFolderId = video.driveFolderId;
-    if (video.status === "ready" && video.driveFileId && (changed || !driveFolderId)) {
+    let episodeFolderId = video.episodeFolderId;
+    if (video.status === "ready" && video.driveFileId && (changed || !episodeFolderId)) {
       try {
-        const moved = await syncDriveFile(video, next, workspace.folderId, accessToken);
-        driveFolderId = moved.folderId;
+        const moved = await syncDriveFiles(video, next, workspace.folderId, accessToken);
+        episodeFolderId = moved.folderId;
         if (moved.moved) result.moved++;
       } catch (err) {
         console.error(`[drive-archive] sync: Drive file of ${id} not updated`, err);
@@ -362,10 +452,10 @@ export async function syncFromSheet(user: SessionUser): Promise<SheetSyncResult>
       }
     }
 
-    if (changed || driveFolderId !== video.driveFolderId) {
+    if (changed || episodeFolderId !== video.episodeFolderId) {
       await archiveVideosCol()
         .doc(id)
-        .update({ ...next, title: formatVideoTitle(next.name, next.episode), driveFolderId, updatedAt: new Date() });
+        .update({ ...next, title: formatVideoTitle(next.name, next.episode), episodeFolderId, updatedAt: new Date() });
     }
     if (changed) result.updated++;
   }
@@ -374,20 +464,27 @@ export async function syncFromSheet(user: SessionUser): Promise<SheetSyncResult>
   return result;
 }
 
-/** Renames the Drive file to the episode, updates its description and moves it to <Genre>/<Name>. */
-async function syncDriveFile(video: ArchiveVideo, next: ArchiveEditable, rootId: string, accessToken: string): Promise<{ folderId: string; moved: boolean }> {
-  const fileId = encodeURIComponent(video.driveFileId!);
-  const target = await seriesFolder(next, rootId, accessToken);
-  const { data: file } = await google<{ parents?: string[] }>(`${DRIVE_FILES}/${fileId}?fields=parents`, accessToken);
-  const from = (file.parents ?? []).filter((p) => p !== target);
+/**
+ * Renames the video to the episode, updates its description and moves it, with its cover, to
+ * <Genre>/<Name>/<Episode>. Uploads from before episode folders exist get moved in the same way.
+ */
+async function syncDriveFiles(video: ArchiveVideo, next: ArchiveEditable, rootId: string, accessToken: string): Promise<{ folderId: string; moved: boolean }> {
+  const target = await episodeFolder(next, rootId, accessToken);
+  const moved = await moveFile(video.driveFileId!, target, { name: driveFileName(next.episode, video.fileName), description: next.description }, accessToken);
+  if (video.coverFileId) await moveFile(video.coverFileId, target, {}, accessToken);
+  return { folderId: target, moved };
+}
+
+/** Puts a file in `folderId` (and only there) while applying `metadata`; true if it had to move. */
+async function moveFile(fileId: string, folderId: string, metadata: Record<string, string>, accessToken: string): Promise<boolean> {
+  const url = `${DRIVE_FILES}/${encodeURIComponent(fileId)}`;
+  const { data: file } = await google<{ parents?: string[] }>(`${url}?fields=parents`, accessToken);
+  const from = (file.parents ?? []).filter((p) => p !== folderId);
   const params = new URLSearchParams({ fields: "id" });
-  if (from.length || !file.parents?.includes(target)) {
-    params.set("addParents", target);
+  if (from.length || !file.parents?.includes(folderId)) {
+    params.set("addParents", folderId);
     if (from.length) params.set("removeParents", from.join(","));
   }
-  await google(`${DRIVE_FILES}/${fileId}?${params}`, accessToken, {
-    method: "PATCH",
-    body: { name: driveFileName(next.episode, video.fileName), description: next.description },
-  });
-  return { folderId: target, moved: params.has("addParents") };
+  await google(`${url}?${params}`, accessToken, { method: "PATCH", body: metadata });
+  return params.has("addParents");
 }
