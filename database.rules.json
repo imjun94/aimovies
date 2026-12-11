@@ -14,6 +14,11 @@
       }
     },
 
+    "latest-action": {
+      ".read": "auth.token.chat === true",
+      ".write": false
+    },
+
     "presence": {
       ".read": "auth.token.chat === true",
       "$uid": {

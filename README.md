@@ -86,6 +86,14 @@ the team members and their online status on the left and the team's single conve
   require that claim, so other Google accounts can't read or write.
 - Members come from `GET /api/chat/users`: allow-listed people in Firestore `users` (signed in at least once).
 
+## Activity toasts
+
+After each team action the server overwrites `latest-action` in the Realtime Database
+(`{ id, type, actorUid, actorName, text, href, at }`, `lib/server/activity.ts`): a finished Drive archive upload, a
+video added to the Library (computer or Drive), a post created or scheduled, and changes to shared settings (upload
+limit, linking/unlinking the archive Drive). Every open tab shows it as a toast, except the tab(s) of the person who did
+it. Only the server writes it (Admin SDK); the rules let chat users read it.
+
 ## Sign-in and access
 
 - Every page except `/login` and `/pending` needs a session. Signed-out visits redirect to `/login?next=…`.

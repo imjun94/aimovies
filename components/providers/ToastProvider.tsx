@@ -21,7 +21,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         open={!!toast}
         autoHideDuration={toast?.severity === "error" ? 8000 : 4000}
         onClose={(_, reason) => reason !== "clickaway" && setToast(null)}
-        anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+        // Top right, below the header: the chat bubble and its panel take the bottom right.
+        anchorOrigin={{ vertical: "top", horizontal: "right" }}
+        sx={{ top: { xs: 72, sm: 80 } }}
       >
         <Alert severity={toast?.severity ?? "success"} variant="filled" onClose={() => setToast(null)} sx={{ width: "100%" }}>
           {toast?.message}

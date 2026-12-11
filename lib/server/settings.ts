@@ -4,6 +4,7 @@ import { adminDb } from "@/lib/firebase/admin";
 import { formatBytes } from "@/lib/format";
 import { DEFAULT_MAX_UPLOAD_BYTES, type UpdateSettingsInput } from "@/lib/schemas";
 import type { AppSettings } from "@/lib/types";
+import { recordAction } from "./activity";
 import { ApiError } from "./api";
 import { fromSnapshot } from "./firestore";
 
@@ -28,6 +29,7 @@ export async function getSettings(): Promise<AppSettings> {
 
 export async function updateSettings(user: SessionUser, input: UpdateSettingsInput): Promise<AppSettings> {
   await settingsDoc().set({ ...input, updatedAt: new Date(), updatedBy: user.uid, updatedByName: user.displayName }, { merge: true });
+  await recordAction(user, "settings_changed", `vừa đổi dung lượng video tối đa thành ${formatBytes(input.maxUploadBytes)}`, "/settings");
   return getSettings();
 }
 

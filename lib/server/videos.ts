@@ -5,6 +5,7 @@ import { formatVideoTitle } from "@/lib/format";
 import { OPEN_POST_STATUSES } from "@/lib/status";
 import type { ImportDriveInput, UploadUrlInput, VideoDetails } from "@/lib/schemas";
 import type { Post, Video, VideoRetention } from "@/lib/types";
+import { recordAction } from "./activity";
 import { ApiError } from "./api";
 import { getDriveFileMeta, openDriveFileStream } from "./drive";
 import { fromSnapshot, postsCol, videosCol } from "./firestore";
@@ -109,7 +110,15 @@ export async function completeUpload(id: string): Promise<Video> {
     throw err;
   }
   await ref.update({ status: "ready", sizeBytes: head.sizeBytes, error: null, updatedAt: new Date() });
-  return toVideo(await ref.get());
+  const ready = toVideo(await ref.get());
+  await announceLibraryUpload(ready);
+  return ready;
+}
+
+/** Composer uploads are announced with their post instead (they may not stay). */
+async function announceLibraryUpload(video: Video): Promise<void> {
+  if (video.retention !== "library") return;
+  await recordAction({ uid: video.createdBy, displayName: video.createdByName }, "library_upload", `vừa thêm “${video.title}” vào Thư viện`, `/library/${video.id}`);
 }
 
 /** Streams one picked Drive file into R2 (architecture §6.3), using the user's linked Drive. */
@@ -145,7 +154,9 @@ export async function importFromDrive(user: SessionUser, input: ImportDriveInput
     throw new ApiError(err instanceof ApiError ? err.status : 502, message);
   }
   await ref.update({ status: "ready", updatedAt: new Date() });
-  return toVideo(await ref.get());
+  const ready = toVideo(await ref.get());
+  await announceLibraryUpload(ready);
+  return ready;
 }
 
 async function hasOpenPosts(videoId: string): Promise<boolean> {

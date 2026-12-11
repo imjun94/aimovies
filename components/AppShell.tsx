@@ -20,6 +20,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Suspense, useState, type ReactNode } from "react";
 import { useSessionUser } from "@/components/auth/SessionProvider";
+import { ActivityToasts } from "@/components/ActivityToasts";
 import { ChatWidget } from "@/components/chat/ChatWidget";
 import { signOutSession } from "@/lib/auth/client";
 import { goOfflineEverywhere } from "@/lib/chat/client";
@@ -172,6 +173,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <main className="mx-auto w-full max-w-7xl flex-1 p-4 sm:p-6 lg:p-8">{children}</main>
       </div>
       <ChatWidget />
+      <ActivityToasts />
     </div>
   );
 }

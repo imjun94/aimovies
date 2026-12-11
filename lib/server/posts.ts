@@ -1,9 +1,10 @@
 import "server-only";
 import type { SessionUser } from "@/lib/auth/session";
 import type { CreatePostInput } from "@/lib/schemas";
-import { deriveOverallStatus, failedPlatforms, isOpenTarget, OPEN_POST_STATUSES } from "@/lib/status";
+import { deriveOverallStatus, failedPlatforms, isOpenTarget, OPEN_POST_STATUSES, PLATFORM_LABELS } from "@/lib/status";
 import type { AppConfig, Post, PostDetail, PostTarget, Submission, Video } from "@/lib/types";
 import { PLATFORMS } from "@/lib/types";
+import { recordAction } from "./activity";
 import { ApiError } from "./api";
 import { APP_TIMEZONE, requireEnv } from "./env";
 import { fromSnapshot, nowIso, postsCol, videosCol } from "./firestore";
@@ -134,6 +135,9 @@ export async function createPost(user: SessionUser, input: CreatePostInput): Pro
     const result = await submitToUploadPost({ submissionId, postId: ref.id, platforms: input.platforms, videoUrl, durationSec: video.durationSec, post });
     const submission: Submission = { id: submissionId, ...result, platforms: input.platforms, submittedAt: nowIso() };
     await ref.update({ status: scheduledAt ? "scheduled" : "submitted", submissions: [submission], updatedAt: new Date() });
+    const where = input.platforms.map((p) => PLATFORM_LABELS[p]).join(", ");
+    const text = scheduledAt ? `vừa lên lịch đăng “${video.title}” lên ${where}` : `vừa đăng “${video.title}” lên ${where}`;
+    await recordAction(user, "post_created", text, `/posts/${ref.id}`);
   } catch (err) {
     const message = err instanceof ApiError ? err.message : "Gửi tới Upload-Post thất bại.";
     if (!(err instanceof ApiError)) console.error(err);

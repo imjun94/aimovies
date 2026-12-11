@@ -5,6 +5,7 @@ import { adminDb } from "@/lib/firebase/admin";
 import { formatBytes, formatVideoTitle } from "@/lib/format";
 import type { ArchiveUploadInput } from "@/lib/schemas";
 import type { ArchiveVideo, DriveArchive } from "@/lib/types";
+import { recordAction } from "./activity";
 import { ApiError } from "./api";
 import { APP_TIMEZONE } from "./env";
 import { archiveVideosCol, fromSnapshot } from "./firestore";
@@ -138,6 +139,7 @@ async function archiveSession(): Promise<{ accessToken: string; workspace: Works
 /** OAuth callback for the archive: store the link, then set up the folder and sheet right away. */
 export async function linkArchiveDrive(user: SessionUser, code: string, redirectUri: string): Promise<void> {
   const link = await completeDriveLink(ARCHIVE_DRIVE, code, redirectUri);
+  await recordAction(user, "settings_changed", `vừa liên kết Kho Drive với tài khoản ${link.email || "Google"}`, "/settings");
   try {
     const { accessToken } = await driveAccessToken(ARCHIVE_DRIVE);
     await ensureWorkspace(link.email, accessToken, user.displayName);
@@ -271,6 +273,7 @@ export async function completeArchiveUpload(id: string): Promise<ArchiveVideo> {
       updatedAt: new Date(),
     });
     video = toArchiveVideo(await ref.get());
+    await recordAction({ uid: video.createdBy, displayName: video.createdByName }, "archive_upload", `vừa tải “${video.title}” lên Kho Drive`, "/archive");
   }
 
   try {

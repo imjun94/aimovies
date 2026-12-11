@@ -1,5 +1,7 @@
 import type { Post, PostStatus, PostTarget, Platform, TargetStatus, VideoStatus } from "./types";
 
+export const PLATFORM_LABELS: Record<Platform, string> = { tiktok: "TikTok", instagram: "Instagram", youtube: "YouTube", facebook: "Facebook" };
+
 type ChipColor = "default" | "primary" | "secondary" | "success" | "warning" | "error" | "info";
 
 export const postStatusMeta: Record<PostStatus, { label: string; color: ChipColor }> = {

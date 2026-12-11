@@ -6,6 +6,7 @@ import YouTubeIcon from "@mui/icons-material/YouTube";
 import SvgIcon, { type SvgIconProps } from "@mui/material/SvgIcon";
 import type { ComponentType } from "react";
 import type { Platform } from "@/lib/types";
+import { PLATFORM_LABELS } from "@/lib/status";
 
 function TikTokIcon(props: SvgIconProps) {
   return (
@@ -18,10 +19,10 @@ function TikTokIcon(props: SvgIconProps) {
 export { PLATFORMS } from "@/lib/types";
 
 export const platformMeta: Record<Platform, { label: string; color: string; Icon: ComponentType<SvgIconProps> }> = {
-  tiktok: { label: "TikTok", color: "#111827", Icon: TikTokIcon },
-  instagram: { label: "Instagram", color: "#e1306c", Icon: InstagramIcon },
-  youtube: { label: "YouTube", color: "#ff0000", Icon: YouTubeIcon },
-  facebook: { label: "Facebook", color: "#1877f2", Icon: FacebookIcon },
+  tiktok: { label: PLATFORM_LABELS.tiktok, color: "#111827", Icon: TikTokIcon },
+  instagram: { label: PLATFORM_LABELS.instagram, color: "#e1306c", Icon: InstagramIcon },
+  youtube: { label: PLATFORM_LABELS.youtube, color: "#ff0000", Icon: YouTubeIcon },
+  facebook: { label: PLATFORM_LABELS.facebook, color: "#1877f2", Icon: FacebookIcon },
 };
 
 export function PlatformIcon({ platform, ...props }: { platform: Platform } & SvgIconProps) {
