@@ -29,7 +29,7 @@ const FOLDER_MIME = "application/vnd.google-apps.folder";
 const SHEET_MIME = "application/vnd.google-apps.spreadsheet";
 const ROOT_FOLDER_NAME = "GU Team Videos";
 const SHEET_NAME = "GU Team Videos log";
-export const SHEET_HEADERS = ["ID video", "Tên phim", "Tập", "Mô tả", "Tên file", "Dung lượng", "Link Drive", "Người tải lên", "Thời gian tải lên"];
+export const SHEET_HEADERS = ["ID video", "Thể loại", "Tên phim", "Tập", "Mô tả", "Tên file", "Dung lượng", "Link Drive", "Người tải lên", "Thời gian tải lên"];
 
 /** Where the folder and sheet are, for the account in `config/drive-archive-link`. */
 const workspaceDoc = () => adminDb().collection("config").doc("drive-archive");
@@ -161,7 +161,10 @@ export async function getDriveArchive(): Promise<DriveArchive> {
 
 // --- Videos -------------------------------------------------------------------------------------
 
-const toArchiveVideo = (snap: DocumentSnapshot) => fromSnapshot<ArchiveVideo>(snap);
+const toArchiveVideo = (snap: DocumentSnapshot): ArchiveVideo => {
+  const video = fromSnapshot<ArchiveVideo>(snap);
+  return { ...video, genre: video.genre ?? "" };
+};
 
 export async function listArchiveVideos(): Promise<ArchiveVideo[]> {
   const snap = await archiveVideosCol().orderBy("createdAt", "desc").limit(1000).get();
@@ -210,6 +213,7 @@ export async function createArchiveUpload(user: SessionUser, input: ArchiveUploa
 
   const now = new Date();
   await ref.set({
+    genre: input.genre,
     name: input.name,
     episode: input.episode,
     title: formatVideoTitle(input.name, input.episode),
@@ -232,7 +236,7 @@ export async function createArchiveUpload(user: SessionUser, input: ArchiveUploa
 const sheetTime = new Intl.DateTimeFormat("sv-SE", { timeZone: APP_TIMEZONE, dateStyle: "short", timeStyle: "short" });
 
 async function appendSheetRow(video: ArchiveVideo, sheetId: string, accessToken: string): Promise<void> {
-  const row = [video.id, video.name, video.episode, video.description, video.fileName, formatBytes(video.sizeBytes), video.driveUrl ?? "", video.createdByName, sheetTime.format(new Date(video.createdAt))];
+  const row = [video.id, video.genre, video.name, video.episode, video.description, video.fileName, formatBytes(video.sizeBytes), video.driveUrl ?? "", video.createdByName, sheetTime.format(new Date(video.createdAt))];
   // "A1" without a tab name = the first tab, so renaming it doesn't break logging. RAW: never parsed as formulas.
   await google(`${SHEETS}/${sheetId}/values/A1:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`, accessToken, { body: { values: [row] } });
 }

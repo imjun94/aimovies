@@ -1,8 +1,8 @@
 "use client";
 
-import Autocomplete from "@mui/material/Autocomplete";
 import TextField from "@mui/material/TextField";
 import { useMemo } from "react";
+import { CreatableSelect } from "@/components/CreatableSelect";
 import { useArchiveVideos, useLibraryVideos } from "@/lib/client/api";
 import { videoDetailsSchema, type VideoDetails } from "@/lib/schemas";
 
@@ -24,14 +24,7 @@ export function VideoDetailsFields({ value, onChange, disabled, autoFocus }: { v
 
   return (
     <div className="grid gap-3 sm:grid-cols-[2fr_1fr]">
-      <Autocomplete
-        freeSolo
-        options={names}
-        inputValue={value.name}
-        onInputChange={(_, name) => onChange({ ...value, name })}
-        disabled={disabled}
-        renderInput={(params) => <TextField {...params} label="Tên phim" required placeholder="VD: Lang Thang" autoFocus={autoFocus} />}
-      />
+      <CreatableSelect label="Tên phim" required placeholder="VD: Lang Thang" options={names} value={value.name} onChange={(name) => onChange({ ...value, name })} disabled={disabled} autoFocus={autoFocus} maxLength={100} />
       <TextField
         label="Tập"
         required

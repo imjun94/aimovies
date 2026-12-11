@@ -54,7 +54,7 @@ export default function ArchivePage() {
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return (videos ?? []).filter((v) => !q || [v.name, v.episode, v.description].some((t) => t.toLowerCase().includes(q)));
+    return (videos ?? []).filter((v) => !q || [v.genre, v.name, v.episode, v.description].some((t) => t.toLowerCase().includes(q)));
   }, [videos, query]);
 
   const linked = !!archive?.account;
@@ -118,7 +118,7 @@ export default function ArchivePage() {
       {(videos?.length ?? 0) > 0 && (
         <div className="mb-4 rounded-2xl border border-slate-200 bg-white p-3">
           <TextField
-            placeholder="Tìm theo tên phim, tập hoặc mô tả"
+            placeholder="Tìm theo thể loại, tên phim, tập hoặc mô tả"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             className="w-full md:w-96"
@@ -206,6 +206,7 @@ function ArchiveTable({ videos, onChanged }: { videos: ArchiveVideo[]; onChanged
       <Table size="small">
         <TableHead>
           <TableRow>
+            <TableCell>Thể loại</TableCell>
             <TableCell>Tên phim</TableCell>
             <TableCell>Tập</TableCell>
             <TableCell>Mô tả</TableCell>
@@ -220,6 +221,7 @@ function ArchiveTable({ videos, onChanged }: { videos: ArchiveVideo[]; onChanged
             const interrupted = v.status === "uploading" && loadedAt - new Date(v.createdAt).getTime() > INTERRUPTED_AFTER_MS;
             return (
               <TableRow key={v.id} hover>
+                <TableCell>{v.genre || "—"}</TableCell>
                 <TableCell className="!font-medium">{v.name}</TableCell>
                 <TableCell>{v.episode}</TableCell>
                 <TableCell className="max-w-xs">

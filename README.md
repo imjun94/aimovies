@@ -63,12 +63,12 @@ npm run dev                                 # http://localhost:3000
 
 `/archive` uploads videos to the team's Google Drive, separate from the R2 library (not used for posting).
 
-1. Enter **Name**, **Episode** and **Description**, then choose the video (any `video/*` file, no app size limit).
+1. Choose the video from the computer (any `video/*` file, no app size limit) and enter **Genre** (Thể loại), **Name**, **Episode** and **Description**, in any order. Genre and Name are dropdowns of earlier values with a "Thêm mới" option.
 2. The server opens a resumable Drive upload session in `GU Team Videos/<Name>/` (file named `<Episode>.<ext>`, the
    description as the Drive file description, `appProperties.videoId` = the Firestore id). The browser sends the file to
    Drive in 32 MiB chunks and resumes after network errors.
 3. `POST /api/archive/videos/[id]/complete` finds the file by `appProperties.videoId` and appends a row to the sheet:
-   `Video ID | Name | Episode | Description | File name | Size | Drive link | Uploaded by | Uploaded at`.
+   `ID video | Thể loại | Tên phim | Tập | Mô tả | Tên file | Dung lượng | Link Drive | Người tải lên | Thời gian tải lên`.
    If the row fails, the video shows **Add to sheet** to retry. Firestore `archiveVideos/{id}` keeps the same data, so
    the sheet's **Video ID** column matches each row back to the app.
 

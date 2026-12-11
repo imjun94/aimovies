@@ -129,6 +129,8 @@ export type ArchiveVideoStatus = "uploading" | "ready";
  */
 export interface ArchiveVideo {
   id: string;
+  /** Genre ("Thể loại"), picked from earlier ones or added new. Empty for uploads made before it existed. */
+  genre: string;
   name: string;
   episode: string;
   /** "Name | Episode". */
