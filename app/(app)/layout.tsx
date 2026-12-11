@@ -1,7 +1,7 @@
 import { Suspense, type ReactNode } from "react";
 import { SessionProvider } from "@/components/auth/SessionProvider";
 import { AppShell } from "@/components/AppShell";
-import { MockStoreProvider } from "@/components/store/MockStore";
+import { ToastProvider } from "@/components/providers/ToastProvider";
 import { requireUser } from "@/lib/auth/session";
 
 /** Verifies the session (signature, revocation, allowlist) before anything in the app renders. */
@@ -9,9 +9,9 @@ async function AuthGate({ children }: { children: ReactNode }) {
   const user = await requireUser();
   return (
     <SessionProvider user={user}>
-      <MockStoreProvider>
+      <ToastProvider>
         <AppShell>{children}</AppShell>
-      </MockStoreProvider>
+      </ToastProvider>
     </SessionProvider>
   );
 }

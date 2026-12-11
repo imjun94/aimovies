@@ -10,7 +10,6 @@ import Tooltip from "@mui/material/Tooltip";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { platformMeta, PlatformIcon } from "@/components/PlatformIcon";
-import { useMemberName, useStore } from "@/components/store/MockStore";
 import { PostStatusChip } from "@/components/ui";
 import { VideoThumb } from "@/components/VideoThumb";
 import { formatDateTime } from "@/lib/format";
@@ -43,8 +42,6 @@ export function TargetIcons({ post }: { post: Post }) {
 }
 
 export function PostsTable({ posts, showVideo = true }: { posts: Post[]; showVideo?: boolean }) {
-  const { videos } = useStore();
-  const memberName = useMemberName();
   const router = useRouter();
 
   return (
@@ -62,14 +59,13 @@ export function PostsTable({ posts, showVideo = true }: { posts: Post[]; showVid
         </TableHead>
         <TableBody>
           {posts.map((post) => {
-            const video = videos.find((v) => v.id === post.videoId);
             return (
               <TableRow key={post.id} hover className="cursor-pointer" onClick={() => router.push(`/posts/${post.id}`)}>
                 {showVideo && (
                   <TableCell sx={{ py: 1.25 }}>
                     <div className="flex items-center gap-3">
-                      {video && <VideoThumb video={video} size="compact" className="w-20 shrink-0 rounded-md" />}
-                      <span className="line-clamp-2 max-w-[200px] text-sm font-medium">{video?.title ?? "Deleted video"}</span>
+                      <VideoThumb video={{ id: post.videoId, status: "ready", source: "upload", durationSec: null }} size="compact" className="w-20 shrink-0 rounded-md" />
+                      <span className="line-clamp-2 max-w-[200px] text-sm font-medium">{post.videoTitle}</span>
                     </div>
                   </TableCell>
                 )}
@@ -94,7 +90,7 @@ export function PostsTable({ posts, showVideo = true }: { posts: Post[]; showVid
                     formatDateTime(post.createdAt)
                   )}
                 </TableCell>
-                <TableCell className="whitespace-nowrap text-sm">{memberName(post.createdBy)}</TableCell>
+                <TableCell className="whitespace-nowrap text-sm">{post.createdByName}</TableCell>
               </TableRow>
             );
           })}

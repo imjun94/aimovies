@@ -32,3 +32,22 @@ export async function signInWithGoogleForIdToken(): Promise<string> {
     await signOut(auth);
   }
 }
+
+const DRIVE_FILE_SCOPE = "https://www.googleapis.com/auth/drive.file";
+
+/**
+ * Google OAuth access token with the drive.file scope (non-sensitive: only files the user picks).
+ * Short-lived (~1 h) and used right away by the Picker and the import route; never stored.
+ */
+export async function getDriveAccessToken(loginHint: string): Promise<string> {
+  const auth = clientAuth();
+  await setPersistence(auth, inMemoryPersistence);
+  const provider = new GoogleAuthProvider();
+  provider.addScope(DRIVE_FILE_SCOPE);
+  provider.setCustomParameters({ login_hint: loginHint });
+  const result = await signInWithPopup(auth, provider);
+  await signOut(auth);
+  const token = GoogleAuthProvider.credentialFromResult(result)?.accessToken;
+  if (!token) throw new Error("Google didn't grant Drive access. Try again and allow access to the file.");
+  return token;
+}

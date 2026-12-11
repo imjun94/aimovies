@@ -2,46 +2,71 @@
 
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlineOutlined";
-import ReplayIcon from "@mui/icons-material/Replay";
 import SendOutlinedIcon from "@mui/icons-material/SendOutlined";
 import Alert from "@mui/material/Alert";
 import Autocomplete from "@mui/material/Autocomplete";
 import Button from "@mui/material/Button";
 import Card from "@mui/material/Card";
 import Chip from "@mui/material/Chip";
+import CircularProgress from "@mui/material/CircularProgress";
 import Dialog from "@mui/material/Dialog";
 import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
 import DialogTitle from "@mui/material/DialogTitle";
-import LinearProgress from "@mui/material/LinearProgress";
+import Skeleton from "@mui/material/Skeleton";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
+import useSWR from "swr";
 import { PostsTable } from "@/components/posts/PostsTable";
-import { useMemberName, useStore } from "@/components/store/MockStore";
+import { useNotify } from "@/components/providers/ToastProvider";
 import { EmptyState, PageHeader, VideoStatusChip } from "@/components/ui";
 import { VideoThumb } from "@/components/VideoThumb";
+import { apiFetch, useLibraryVideos, usePosts, useVideo } from "@/lib/client/api";
 import { formatBytes, formatDateTime, formatDuration } from "@/lib/format";
 import type { Video } from "@/lib/types";
 
-function MetadataForm({ video, allTags }: { video: Video; allTags: string[] }) {
-  const { can, updateVideo } = useStore();
+function Player({ video }: { video: Video }) {
+  const playable = video.status === "ready" && !video.fileDeleted;
+  // Presigned GET links last 1 h; don't refetch on focus so playback isn't interrupted.
+  const { data, error } = useSWR(playable ? `/api/videos/${video.id}/play-url` : null, (url: string) => apiFetch<{ url: string }>(url), {
+    revalidateOnFocus: false,
+  });
+  if (!playable || error) return <VideoThumb video={video} size="large" />;
+  if (!data) return <Skeleton variant="rectangular" className="!aspect-video !h-auto" />;
+  return <video src={data.url} controls playsInline preload="metadata" className="aspect-video w-full bg-black" />;
+}
+
+function MetadataForm({ video, allTags, onSaved }: { video: Video; allTags: string[]; onSaved: (v: Video) => void }) {
+  const notify = useNotify();
   const [title, setTitle] = useState(video.title);
   const [tags, setTags] = useState(video.tags);
+  const [saving, setSaving] = useState(false);
   const dirty = title !== video.title || tags.join() !== video.tags.join();
+
+  const save = async () => {
+    setSaving(true);
+    try {
+      onSaved(await apiFetch<Video>(`/api/videos/${video.id}`, { method: "PATCH", body: { title: title.trim(), tags } }));
+      notify("Video updated");
+    } catch (err) {
+      notify(err instanceof Error ? err.message : "Couldn't save", "error");
+    } finally {
+      setSaving(false);
+    }
+  };
 
   return (
     <div className="space-y-4">
-      <TextField label="Internal title" fullWidth value={title} onChange={(e) => setTitle(e.target.value)} disabled={!can.upload} />
+      <TextField label="Title" fullWidth value={title} onChange={(e) => setTitle(e.target.value)} />
       <Autocomplete
         multiple
         freeSolo
         options={allTags}
         value={tags}
-        onChange={(_, v) => setTags(v.map((t) => t.trim().toLowerCase()).filter(Boolean))}
-        disabled={!can.upload}
+        onChange={(_, v) => setTags([...new Set(v.map((t) => t.trim().toLowerCase()).filter(Boolean))])}
         renderValue={(value, getItemProps) =>
           value.map((option, index) => {
             const { key, ...itemProps } = getItemProps({ index });
@@ -50,22 +75,20 @@ function MetadataForm({ video, allTags }: { video: Video; allTags: string[] }) {
         }
         renderInput={(params) => <TextField {...params} label="Tags" placeholder="Add tag + Enter" />}
       />
-      {can.upload && (
-        <div className="flex justify-end gap-2">
-          <Button
-            disabled={!dirty}
-            onClick={() => {
-              setTitle(video.title);
-              setTags(video.tags);
-            }}
-          >
-            Reset
-          </Button>
-          <Button variant="contained" disabled={!dirty || !title.trim()} onClick={() => updateVideo(video.id, { title: title.trim(), tags })}>
-            Save
-          </Button>
-        </div>
-      )}
+      <div className="flex justify-end gap-2">
+        <Button
+          disabled={!dirty || saving}
+          onClick={() => {
+            setTitle(video.title);
+            setTags(video.tags);
+          }}
+        >
+          Reset
+        </Button>
+        <Button variant="contained" disabled={!dirty || !title.trim() || saving} onClick={save}>
+          Save
+        </Button>
+      </div>
     </div>
   );
 }
@@ -73,17 +96,19 @@ function MetadataForm({ video, allTags }: { video: Video; allTags: string[] }) {
 export function VideoDetail() {
   const { videoId } = useParams<{ videoId: string }>();
   const router = useRouter();
-  const { videos, posts, can, deleteVideo } = useStore();
-  const memberName = useMemberName();
+  const notify = useNotify();
+  const { data: video, error, mutate } = useVideo(videoId);
+  const { data: library } = useLibraryVideos();
+  const { data: posts } = usePosts(videoId);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
-  const video = videos.find((v) => v.id === videoId);
-  if (!video) {
+  if (error) {
     return (
       <EmptyState
         icon={<ArrowBackIcon sx={{ fontSize: 40 }} />}
         title="Video not found"
-        description="It may have been deleted."
+        description={error.message}
         action={
           <Button component={Link} href="/library" variant="outlined">
             Back to library
@@ -92,19 +117,31 @@ export function VideoDetail() {
       />
     );
   }
+  if (!video) return <Skeleton variant="rounded" height={420} />;
 
-  const videoPosts = posts.filter((p) => p.videoId === video.id);
-  const allTags = [...new Set(videos.flatMap((v) => v.tags))];
-  const busy = video.status === "uploading" || video.status === "importing";
+  const inLibrary = video.retention === "library";
+  const allTags = [...new Set((library ?? []).flatMap((v) => v.tags))];
 
-  const info: [string, React.ReactNode][] = [
+  const remove = async () => {
+    setDeleting(true);
+    try {
+      await apiFetch(`/api/videos/${video.id}`, { method: "DELETE" });
+      notify("Video deleted", "info");
+      router.push("/library");
+    } catch (err) {
+      notify(err instanceof Error ? err.message : "Couldn't delete", "error");
+      setDeleting(false);
+      setConfirmDelete(false);
+    }
+  };
+
+  const info: [string, ReactNode][] = [
     ["Status", <VideoStatusChip key="s" status={video.status} />],
+    ["Stored", video.fileDeleted ? "File deleted" : inLibrary ? "Library (Cloudflare R2)" : "Temporary (deleted after posting)"],
     ["Source", video.source === "drive" ? "Google Drive import" : "Uploaded from computer"],
     ["Size", formatBytes(video.sizeBytes)],
     ["Duration", formatDuration(video.durationSec)],
-    ["Format", video.contentType],
-    ["R2 key", <code key="k" className="break-all rounded bg-slate-100 px-1 text-xs">{video.r2Key}</code>],
-    ["Added by", memberName(video.createdBy)],
+    ["Added by", video.createdByName],
     ["Added", formatDateTime(video.createdAt)],
     ["Last posted", formatDateTime(video.lastPostedAt)],
   ];
@@ -120,56 +157,39 @@ export function VideoDetail() {
         title={video.title}
         subtitle={`${video.postCount} post${video.postCount === 1 ? "" : "s"} used this video`}
         actions={
-          <>
-            {can.admin && (
+          inLibrary && (
+            <>
               <Button color="error" variant="outlined" startIcon={<DeleteOutlineIcon />} onClick={() => setConfirmDelete(true)}>
                 Delete
               </Button>
-            )}
-            {can.post && (
               <Button variant="contained" startIcon={<SendOutlinedIcon />} component={Link} href={`/compose?videoId=${video.id}`} disabled={video.status !== "ready"}>
                 Create post
               </Button>
-            )}
-          </>
+            </>
+          )
         }
       />
 
       <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
         <div className="space-y-4">
           <Card>
-            <VideoThumb video={video} size="large" />
-            {busy && <LinearProgress variant="determinate" value={video.progress ?? 0} />}
+            <Player video={video} />
           </Card>
-          {video.status === "failed" && (
-            <Alert
-              severity="error"
-              action={
-                video.source === "drive" &&
-                can.upload && (
-                  <Button color="inherit" size="small" startIcon={<ReplayIcon />} component={Link} href="/library">
-                    Re-import
-                  </Button>
-                )
-              }
-            >
-              {video.error}
-            </Alert>
-          )}
-          <Typography variant="caption" color="text.secondary" component="p">
-            Preview plays from a short-lived presigned R2 link (GET /api/videos/{video.id}/play-url). Mock mode shows a placeholder.
-          </Typography>
+          {video.status === "failed" && <Alert severity="error">{video.error}</Alert>}
+          {video.fileDeleted && <Alert severity="info">The file was removed from storage. Posts that already went live stay on each platform.</Alert>}
         </div>
 
         <div className="space-y-4">
+          {inLibrary && (
+            <Card className="p-5">
+              <Typography variant="subtitle1" className="!mb-4">
+                Details
+              </Typography>
+              <MetadataForm key={video.updatedAt} video={video} allTags={allTags} onSaved={(v) => mutate(v, { revalidate: false })} />
+            </Card>
+          )}
           <Card className="p-5">
-            <Typography variant="subtitle1" className="!mb-4">
-              Details
-            </Typography>
-            <MetadataForm key={video.updatedAt} video={video} allTags={allTags} />
-          </Card>
-          <Card className="p-5">
-            <dl className="grid grid-cols-[110px_1fr] gap-x-3 gap-y-2.5 text-sm">
+            <dl className="grid grid-cols-[100px_1fr] gap-x-3 gap-y-2.5 text-sm">
               {info.map(([k, v]) => (
                 <div key={k} className="contents">
                   <dt className="text-slate-500">{k}</dt>
@@ -184,30 +204,25 @@ export function VideoDetail() {
       <Typography variant="h6" className="!mb-3 !mt-10">
         Posts using this video
       </Typography>
-      {videoPosts.length ? (
-        <PostsTable posts={videoPosts} showVideo={false} />
+      {posts?.length ? (
+        <PostsTable posts={posts} showVideo={false} />
       ) : (
         <EmptyState icon={<SendOutlinedIcon sx={{ fontSize: 40 }} />} title="Not posted yet" description="Create a post to publish this video to your linked accounts." />
       )}
 
-      <Dialog open={confirmDelete} onClose={() => setConfirmDelete(false)}>
+      <Dialog open={confirmDelete} onClose={() => !deleting && setConfirmDelete(false)}>
         <DialogTitle>Delete this video?</DialogTitle>
         <DialogContent>
           <Typography variant="body2">
-            The file is removed from R2 and the video disappears from the library. Posts that are already live stay on each platform. Videos with
-            scheduled posts can&apos;t be deleted.
+            The file is removed from Cloudflare R2 and the video leaves the library. Posts already live stay on each platform. Videos with scheduled or
+            still-publishing posts can&apos;t be deleted.
           </Typography>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setConfirmDelete(false)}>Cancel</Button>
-          <Button
-            color="error"
-            variant="contained"
-            onClick={() => {
-              setConfirmDelete(false);
-              if (deleteVideo(video.id)) router.push("/library");
-            }}
-          >
+          <Button onClick={() => setConfirmDelete(false)} disabled={deleting}>
+            Cancel
+          </Button>
+          <Button color="error" variant="contained" onClick={remove} disabled={deleting} startIcon={deleting ? <CircularProgress size={16} color="inherit" /> : undefined}>
             Delete
           </Button>
         </DialogActions>

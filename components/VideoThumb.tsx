@@ -9,14 +9,16 @@ import type { Video } from "@/lib/types";
 
 type Size = "compact" | "normal" | "large";
 
-const playSize: Record<Size, { box: string; icon: number }> = {
-  compact: { box: "h-6 w-6", icon: 18 },
-  normal: { box: "h-12 w-12", icon: 32 },
-  large: { box: "h-20 w-20", icon: 52 },
+const playSize: Record<Size, { box: string; icon: number; spinner: number }> = {
+  compact: { box: "h-6 w-6", icon: 18, spinner: 16 },
+  normal: { box: "h-12 w-12", icon: 32, spinner: 36 },
+  large: { box: "h-20 w-20", icon: 52, spinner: 56 },
 };
 
-/** Stand-in thumbnail (the real app would use videos/{id}/thumb.jpg from R2). */
-export function VideoThumb({ video, className = "", size = "normal" }: { video: Video; className?: string; size?: Size }) {
+export type ThumbVideo = Pick<Video, "id" | "status" | "source" | "durationSec">;
+
+/** Placeholder thumbnail: a gradient derived from the video id, with status and duration overlays. */
+export function VideoThumb({ video, className = "", size = "normal", progress }: { video: ThumbVideo; className?: string; size?: Size; progress?: number | null }) {
   const busy = video.status === "uploading" || video.status === "importing";
   const compact = size === "compact";
   return (
@@ -26,10 +28,15 @@ export function VideoThumb({ video, className = "", size = "normal" }: { video: 
     >
       {busy ? (
         <div className="flex flex-col items-center gap-2 text-white">
-          <CircularProgress variant="determinate" value={video.progress ?? 0} size={compact ? 18 : size === "large" ? 64 : 44} sx={{ color: "white" }} />
+          <CircularProgress
+            variant={progress != null ? "determinate" : "indeterminate"}
+            value={progress ?? undefined}
+            size={playSize[size].spinner}
+            sx={{ color: "white" }}
+          />
           {!compact && (
             <span className="text-xs font-semibold">
-              {video.status === "importing" ? "Importing from Drive" : "Uploading"} · {video.progress ?? 0}%
+              {video.status === "importing" ? "Copying from Drive…" : `Uploading${progress != null ? ` · ${progress}%` : "…"}`}
             </span>
           )}
         </div>

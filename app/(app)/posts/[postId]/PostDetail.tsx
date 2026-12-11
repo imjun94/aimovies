@@ -7,18 +7,21 @@ import SyncIcon from "@mui/icons-material/Sync";
 import Alert from "@mui/material/Alert";
 import Button from "@mui/material/Button";
 import Card from "@mui/material/Card";
+import CircularProgress from "@mui/material/CircularProgress";
 import LinearProgress from "@mui/material/LinearProgress";
+import Skeleton from "@mui/material/Skeleton";
 import Typography from "@mui/material/Typography";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import type { ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { platformMeta, PlatformIcon } from "@/components/PlatformIcon";
-import { useMemberName, useStore } from "@/components/store/MockStore";
+import { useNotify } from "@/components/providers/ToastProvider";
 import { EmptyState, PageHeader, PostStatusChip, TargetStatusChip } from "@/components/ui";
 import { VideoThumb } from "@/components/VideoThumb";
 import { formatDateTime } from "@/lib/format";
-import { failedPlatforms } from "@/lib/status";
-import type { Platform, PostTarget } from "@/lib/types";
+import { apiFetch, usePostDetail } from "@/lib/client/api";
+import { failedPlatforms, OPEN_POST_STATUSES } from "@/lib/status";
+import type { Platform, Post, PostTarget } from "@/lib/types";
 
 const TIKTOK_PRIVACY_LABEL: Record<string, string> = {
   PUBLIC_TO_EVERYONE: "Everyone",
@@ -42,15 +45,48 @@ function KV({ rows }: { rows: [string, ReactNode][] }) {
 
 export function PostDetail() {
   const { postId } = useParams<{ postId: string }>();
-  const { posts, videos, can, retryPost, syncPost } = useStore();
-  const memberName = useMemberName();
-  const post = posts.find((p) => p.id === postId);
+  const notify = useNotify();
+  const { data, error, mutate } = usePostDetail(postId);
+  const [busy, setBusy] = useState<"sync" | "retry" | null>(null);
+  const open = !!data && OPEN_POST_STATUSES.includes(data.post.status);
 
-  if (!post) {
+  const sync = useCallback(async () => {
+    await apiFetch<Post>(`/api/posts/${postId}/sync`, { method: "POST" });
+    await mutate();
+  }, [mutate, postId]);
+
+  // While platforms are publishing, sync with Upload-Post every 10 s (it caches status for a few seconds).
+  useEffect(() => {
+    if (!open) return;
+    const timer = setInterval(() => void sync().catch(() => undefined), 10_000);
+    return () => clearInterval(timer);
+  }, [open, sync]);
+
+  const run = async (kind: "sync" | "retry") => {
+    setBusy(kind);
+    try {
+      if (kind === "sync") await sync();
+      else {
+        const post = await apiFetch<Post>(`/api/posts/${postId}/retry`, { method: "POST" });
+        await mutate();
+        notify(post.error ? post.error : "Retrying the failed platforms", post.error ? "error" : "info");
+      }
+    } catch (err) {
+      notify(err instanceof Error ? err.message : "Request failed", "error");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  if (!data && !error) return <Skeleton variant="rounded" height={420} />;
+  const post = data?.post;
+
+  if (!post || !data) {
     return (
       <EmptyState
         icon={<ArrowBackIcon sx={{ fontSize: 40 }} />}
         title="Post not found"
+        description={error?.message}
         action={
           <Button component={Link} href="/posts" variant="outlined">
             Back to posts
@@ -60,7 +96,7 @@ export function PostDetail() {
     );
   }
 
-  const video = videos.find((v) => v.id === post.videoId);
+  const { video, canRetry } = data;
   const failed = failedPlatforms(post);
   const targets = post.platforms.map((p) => [p, post.targets[p]] as [Platform, PostTarget | undefined]);
   const published = targets.filter(([, t]) => t?.status === "published").length;
@@ -79,14 +115,25 @@ export function PostDetail() {
             <PostStatusChip status={post.status} size="medium" />
           </span>
         }
-        subtitle={`Created by ${memberName(post.createdBy)} · ${formatDateTime(post.createdAt)}`}
+        subtitle={`Created by ${post.createdByName} · ${formatDateTime(post.createdAt)}`}
         actions={
           <>
-            <Button variant="outlined" startIcon={<SyncIcon />} onClick={() => syncPost(post.id)} disabled={post.status === "submitting"}>
+            <Button
+              variant="outlined"
+              startIcon={busy === "sync" ? <CircularProgress size={16} /> : <SyncIcon />}
+              onClick={() => run("sync")}
+              disabled={!open || busy !== null}
+            >
               Sync status
             </Button>
-            {can.post && failed.length > 0 && (
-              <Button variant="contained" color="error" startIcon={<ReplayIcon />} onClick={() => retryPost(post.id)}>
+            {failed.length > 0 && (
+              <Button
+                variant="contained"
+                color="error"
+                startIcon={busy === "retry" ? <CircularProgress size={16} color="inherit" /> : <ReplayIcon />}
+                onClick={() => run("retry")}
+                disabled={!canRetry || busy !== null}
+              >
                 Retry {failed.length} failed
               </Button>
             )}
@@ -98,6 +145,16 @@ export function PostDetail() {
         <Alert severity="info" className="!mb-4" icon={false}>
           <div className="mb-2">Sending to Upload-Post…</div>
           <LinearProgress />
+        </Alert>
+      )}
+      {post.error && (
+        <Alert severity="error" className="!mb-4">
+          {post.error}
+        </Alert>
+      )}
+      {failed.length > 0 && !canRetry && (
+        <Alert severity="warning" className="!mb-4">
+          The video file was deleted from storage, so the failed platforms can&apos;t be retried.
         </Alert>
       )}
       {post.status === "scheduled" && (
@@ -169,7 +226,7 @@ export function PostDetail() {
                   ]}
                 />
               )}
-              {post.tiktok && <KV rows={[["TikTok viewers", TIKTOK_PRIVACY_LABEL[post.tiktok.privacyLevel]]]} />}
+              {post.tiktok && <KV rows={[["TikTok viewers", post.tiktok.privacyLevel ? TIKTOK_PRIVACY_LABEL[post.tiktok.privacyLevel] : "Account default"]]} />}
             </div>
           </Card>
         </div>
@@ -184,7 +241,9 @@ export function PostDetail() {
                 <Link href={`/library/${video.id}`} className="text-sm font-semibold hover:text-indigo-600">
                   {video.title}
                 </Link>
-                <div className="mt-1 font-mono text-xs text-slate-500">{post.videoR2Key}</div>
+                <div className="mt-1 text-xs text-slate-500">
+                  {video.fileDeleted ? "File deleted from storage" : video.retention === "library" ? "Saved in the library" : "Temporary: deleted once published"}
+                </div>
               </div>
             </Card>
           )}
@@ -192,16 +251,20 @@ export function PostDetail() {
             <Typography variant="subtitle2" className="!mb-3">
               Upload-Post
             </Typography>
-            <KV
-              rows={[
-                ["Request ID", <code key="r">{post.uploadPost.requestId ?? "—"}</code>],
-                ["Job ID", <code key="j">{post.uploadPost.jobId ?? "—"}</code>],
-                ["Idempotency key", <code key="i">{post.id}</code>],
-                ["Submitted", formatDateTime(post.uploadPost.submittedAt)],
-                ["Last checked", formatDateTime(post.uploadPost.lastCheckedAt)],
-                ["Timezone", post.timezone],
-              ]}
-            />
+            <div className="space-y-4">
+              {post.submissions.length === 0 && <p className="text-sm text-slate-500">Not submitted yet.</p>}
+              {post.submissions.map((sub, i) => (
+                <KV
+                  key={sub.id}
+                  rows={[
+                    [i === 0 ? "Request" : `Retry ${i}`, <code key="r" className="text-xs">{sub.requestId ?? sub.jobId ?? sub.id}</code>],
+                    ["Platforms", sub.platforms.map((p) => platformMeta[p].label).join(", ")],
+                    ["Submitted", formatDateTime(sub.submittedAt)],
+                  ]}
+                />
+              ))}
+              <KV rows={[["Last checked", formatDateTime(post.lastCheckedAt)]]} />
+            </div>
           </Card>
         </div>
       </div>
