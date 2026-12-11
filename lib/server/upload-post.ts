@@ -104,19 +104,37 @@ export interface PlatformResult {
 
 interface RawResult {
   platform?: string;
+  /** Not always present: the status endpoint's results only carry `success` once a platform is done. */
   status?: string;
-  success?: boolean;
+  /** true/false once the platform is done; null/absent while it runs. */
+  success?: boolean | null;
   post_url?: string | null;
   url?: string | null;
   error?: string | null;
+  error_message?: string | null;
   message?: string | null;
   skip_reason?: string | null;
+  /** Upload-Post retried this platform itself; the outcome is that retry's, listed in `retries`. */
+  retried_in?: { request_id?: string; success?: boolean | null; post_url?: string | null } | null;
+}
+
+interface RawRetry {
+  request_id?: string;
+  results?: RawResult[];
+}
+
+/** The platform's latest attempt: Upload-Post's own retry when it made one, else the original result. */
+function latestAttempt(r: RawResult, retries: RawRetry[]): RawResult {
+  if (!r.retried_in) return r;
+  const retry = retries.find((rt) => rt.request_id === r.retried_in!.request_id)?.results?.find((x) => x.platform === r.platform);
+  // The retry isn't listed yet: go by its summary (success null = still running).
+  return { platform: r.platform, ...(retry ?? { success: r.retried_in.success ?? null, post_url: r.retried_in.post_url ?? null }) };
 }
 
 function mapResult(r: RawResult): PlatformResult {
   const postUrl = r.post_url ?? r.url ?? null;
-  const error = r.error ?? null;
-  switch (r.status) {
+  const error = r.error ?? r.error_message ?? null;
+  switch (r.status ?? (r.success === true ? "completed" : r.success === false ? "failed" : undefined)) {
     case "completed":
       return r.success === false ? { status: "failed", postUrl: null, error: error ?? r.message ?? "Thất bại" } : { status: "published", postUrl, error: null };
     case "failed":
@@ -146,13 +164,13 @@ export async function fetchSubmissionStatus(ref: { requestId: string | null; job
   if (res.status === 404) return null;
   if (!res.ok) throw new ApiError(502, `Kiểm tra trạng thái Upload-Post thất bại (HTTP ${res.status}).`);
 
-  const data = (await res.json()) as { status?: string; results?: RawResult[] | Record<string, RawResult>; message?: string };
+  const data = (await res.json()) as { status?: string; results?: RawResult[] | Record<string, RawResult>; retries?: RawRetry[]; message?: string };
   // The status endpoint returns an array; the synchronous upload response uses an object keyed by platform.
   const raw: RawResult[] = Array.isArray(data.results)
     ? data.results
     : Object.entries(data.results ?? {}).map(([platform, r]) => ({ ...r, platform, status: r.status ?? (r.success ? "completed" : "failed") }));
 
   const results: Partial<Record<Platform, PlatformResult>> = {};
-  for (const r of raw) if (r.platform) results[r.platform as Platform] = mapResult(r);
+  for (const r of raw) if (r.platform) results[r.platform as Platform] = mapResult(latestAttempt(r, data.retries ?? []));
   return { overall: data.status ?? null, results, message: data.message ?? null };
 }
