@@ -72,6 +72,20 @@ npm run dev                                 # http://localhost:3000
    If the row fails, the video shows **Add to sheet** to retry. Firestore `archiveVideos/{id}` keeps the same data, so
    the sheet's **Video ID** column matches each row back to the app.
 
+## Team chat
+
+A chat bubble (bottom right, on every signed-in page) shows the number of new messages. It opens one panel with
+the team members and their online status on the left and the team's single conversation on the right.
+
+- Data lives in Firebase **Realtime Database** (`NEXT_PUBLIC_FIREBASE_DATABASE_URL`): `chat/messages` (the one
+  thread), `presence/{uid}/{connection}` (one entry per open tab, removed on disconnect; online = at least one entry),
+  `reads/{uid}` (last read time, for the unread count). Sign-out removes all of a user's presence entries and tells
+  the user's other tabs.
+- The browser signs in to the database with a custom token from `POST /api/chat/token` (allow-listed users only,
+  claim `chat: true`). Publish `database.rules.json` in Firebase console → Realtime Database → Rules; the rules
+  require that claim, so other Google accounts can't read or write.
+- Members come from `GET /api/chat/users`: allow-listed people in Firestore `users` (signed in at least once).
+
 ## Sign-in and access
 
 - Every page except `/login` and `/pending` needs a session. Signed-out visits redirect to `/login?next=…`.

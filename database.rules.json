@@ -1,0 +1,35 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+
+    "chat": {
+      "messages": {
+        ".read": "auth.token.chat === true",
+        "$id": {
+          ".write": "auth.token.chat === true && !data.exists()",
+          ".validate": "newData.hasChildren(['from', 'text', 'at']) && newData.child('from').val() === auth.uid && newData.child('text').isString() && newData.child('text').val().length > 0 && newData.child('text').val().length <= 4000 && newData.child('at').val() === now",
+          "$field": { ".validate": "$field === 'from' || $field === 'text' || $field === 'at'" }
+        }
+      }
+    },
+
+    "presence": {
+      ".read": "auth.token.chat === true",
+      "$uid": {
+        ".write": "auth.token.chat === true && auth.uid === $uid",
+        "$connection": {
+          ".validate": "newData.hasChildren(['at']) && newData.child('at').val() === now"
+        }
+      }
+    },
+
+    "reads": {
+      "$uid": {
+        ".read": "auth.token.chat === true && auth.uid === $uid",
+        ".write": "auth.token.chat === true && auth.uid === $uid",
+        ".validate": "newData.isNumber() && newData.val() <= now"
+      }
+    }
+  }
+}

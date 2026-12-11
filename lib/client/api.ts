@@ -1,6 +1,7 @@
 "use client";
 
 import useSWR, { type SWRConfiguration } from "swr";
+import type { ChatUser } from "@/lib/chat/model";
 import { OPEN_POST_STATUSES } from "@/lib/status";
 import type { AppConfig, AppSettings, ArchiveVideo, DriveArchive, Integrations, Post, PostDetail, Video } from "@/lib/types";
 
@@ -45,6 +46,9 @@ export const driveConnectUrl = (next: string) => `/api/integrations/google-drive
 export const archiveConnectUrl = (next: string) => `/api/integrations/google-drive/connect?target=archive&next=${encodeURIComponent(next)}`;
 
 export const useDriveArchive = () => useSWR<DriveArchive>("/api/archive", fetcher);
+
+/** People in the team chat (allow-listed users who have signed in). */
+export const useChatUsers = () => useSWR<ChatUser[]>("/api/chat/users", fetcher, { revalidateOnFocus: false });
 
 export const useArchiveVideos = () => useSWR<ArchiveVideo[]>("/api/archive/videos", fetcher);
 

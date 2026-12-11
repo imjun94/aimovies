@@ -20,7 +20,9 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Suspense, useState, type ReactNode } from "react";
 import { useSessionUser } from "@/components/auth/SessionProvider";
+import { ChatWidget } from "@/components/chat/ChatWidget";
 import { signOutSession } from "@/lib/auth/client";
+import { goOfflineEverywhere } from "@/lib/chat/client";
 import { useConfig } from "@/lib/client/api";
 
 const NAV = [
@@ -103,6 +105,8 @@ function UserMenu() {
 
   const signOut = async () => {
     setSigningOut(true);
+    // Offline in the chat first, while the chat token still works.
+    await goOfflineEverywhere();
     await signOutSession();
     router.replace("/login");
     router.refresh();
@@ -167,6 +171,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </header>
         <main className="mx-auto w-full max-w-7xl flex-1 p-4 sm:p-6 lg:p-8">{children}</main>
       </div>
+      <ChatWidget />
     </div>
   );
 }
