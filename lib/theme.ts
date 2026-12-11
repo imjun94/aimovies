@@ -6,7 +6,7 @@ export const theme = createTheme({
   cssVariables: true,
   palette: {
     mode: "light",
-    primary: { main: "#4f46e5", light: "#818cf8", dark: "#3730a3" },
+    primary: { main: "#843054", light: "#a94a72", dark: "#6c2745" },
     secondary: { main: "#db2777" },
     success: { main: "#059669" },
     warning: { main: "#d97706" },

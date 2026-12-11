@@ -66,7 +66,7 @@ export function CreatableSelect({
             {o}
           </li>
         ) : (
-          <li key={key} {...rest} className={`${rest.className} !gap-1.5 !font-semibold !text-indigo-600`}>
+          <li key={key} {...rest} className={`${rest.className} !gap-1.5 !font-semibold !text-brand-600`}>
             <AddIcon fontSize="small" />
             Thêm mới “{o.create}”
           </li>

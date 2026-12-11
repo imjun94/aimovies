@@ -110,7 +110,7 @@ export function ArchiveUploadDialog({ open, onClose, onUpload }: { open: boolean
       <DialogTitle>Tải lên Kho Drive</DialogTitle>
       <DialogContent className="space-y-3 !pt-2">
         {file ? (
-          <div className="flex items-center gap-3 rounded-xl border border-indigo-200 bg-indigo-50/50 p-3">
+          <div className="flex items-center gap-3 rounded-xl border border-brand-200 bg-brand-50/50 p-3">
             <MovieOutlinedIcon className="text-slate-500" />
             <div className="min-w-0 flex-1">
               <div className="truncate text-sm font-medium">{file.name}</div>
@@ -137,10 +137,10 @@ export function ArchiveUploadDialog({ open, onClose, onUpload }: { open: boolean
               choose(e.dataTransfer.files);
             }}
             className={`flex cursor-pointer flex-col items-center rounded-xl border-2 border-dashed px-6 py-6 text-center transition-colors ${
-              dragOver ? "border-indigo-500 bg-indigo-50" : "border-slate-300 hover:border-indigo-400 hover:bg-slate-50"
+              dragOver ? "border-brand-500 bg-brand-50" : "border-slate-300 hover:border-brand-400 hover:bg-slate-50"
             }`}
           >
-            <CloudUploadOutlinedIcon sx={{ fontSize: 36 }} className="text-indigo-500" />
+            <CloudUploadOutlinedIcon sx={{ fontSize: 36 }} className="text-brand-500" />
             <p className="mt-2 font-semibold">Kéo thả video vào đây, hoặc bấm để chọn từ máy</p>
             <p className="mt-1 text-sm text-slate-500">Mọi định dạng video · không giới hạn dung lượng</p>
           </div>

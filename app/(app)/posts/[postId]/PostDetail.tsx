@@ -118,7 +118,7 @@ export function PostDetail() {
     <>
       <PageHeader
         breadcrumb={
-          <Link href="/posts" className="inline-flex items-center gap-1 text-sm text-slate-500 hover:text-indigo-600">
+          <Link href="/posts" className="inline-flex items-center gap-1 text-sm text-slate-500 hover:text-brand-600">
             <ArrowBackIcon sx={{ fontSize: 16 }} /> Bài đăng
           </Link>
         }
@@ -268,7 +268,7 @@ export function PostDetail() {
                 <VideoThumb video={video} />
               </Link>
               <div className="p-4">
-                <Link href={`/library/${video.id}`} className="text-sm font-semibold hover:text-indigo-600">
+                <Link href={`/library/${video.id}`} className="text-sm font-semibold hover:text-brand-600">
                   {video.title}
                 </Link>
                 <div className="mt-1 text-xs text-slate-500">

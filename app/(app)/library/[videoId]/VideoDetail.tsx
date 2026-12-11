@@ -161,7 +161,7 @@ export function VideoDetail() {
     <>
       <PageHeader
         breadcrumb={
-          <Link href="/library" className="inline-flex items-center gap-1 text-sm text-slate-500 hover:text-indigo-600">
+          <Link href="/library" className="inline-flex items-center gap-1 text-sm text-slate-500 hover:text-brand-600">
             <ArrowBackIcon sx={{ fontSize: 16 }} /> Thư viện
           </Link>
         }

@@ -128,7 +128,7 @@ function ChatPanel({ chat, onClose }: { chat: TeamChat; onClose: () => void }) {
       style={{ width: "min(820px, calc(100vw - 2rem))", height: "min(600px, calc(100vh - 8rem))" }}
     >
       <div className="flex items-center gap-2 border-b border-slate-200 px-4 py-3">
-        <ChatBubbleOutlineIcon fontSize="small" className="text-indigo-600" />
+        <ChatBubbleOutlineIcon fontSize="small" className="text-brand-600" />
         <span className="font-semibold">Chat team</span>
         <span className="text-xs text-slate-500">· {onlineCount} đang online</span>
         <IconButton size="small" onClick={onClose} className="!ml-auto" aria-label="Đóng chat">
@@ -266,7 +266,7 @@ function Thread({ chat, users }: { chat: TeamChat; users: ChatUser[] | undefined
                       </div>
                     )}
                     <Tooltip title={fullFmt.format(m.at)} placement={mine ? "left" : "right"}>
-                      <div className={`whitespace-pre-wrap break-words rounded-2xl px-3 py-2 text-sm ${mine ? "bg-indigo-600 text-white" : "bg-slate-100 text-slate-900"}`}>{m.text}</div>
+                      <div className={`whitespace-pre-wrap break-words rounded-2xl px-3 py-2 text-sm ${mine ? "bg-brand-600 text-white" : "bg-slate-100 text-slate-900"}`}>{m.text}</div>
                     </Tooltip>
                   </div>
                 </div>

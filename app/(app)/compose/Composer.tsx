@@ -42,7 +42,7 @@ function Section({ step, title, children, aside }: { step: number; title: string
   return (
     <Card className="p-5">
       <div className="mb-4 flex items-center gap-3">
-        <span className="flex h-7 w-7 items-center justify-center rounded-full bg-indigo-50 text-sm font-bold text-indigo-600">{step}</span>
+        <span className="flex h-7 w-7 items-center justify-center rounded-full bg-brand-50 text-sm font-bold text-brand-600">{step}</span>
         <Typography variant="subtitle1">{title}</Typography>
         {aside && <div className="ml-auto">{aside}</div>}
       </div>
@@ -218,11 +218,11 @@ export function Composer() {
                     type="button"
                     onClick={() => togglePlatform(p)}
                     className={`relative flex flex-col items-center gap-2 rounded-xl border-2 p-4 transition-all ${
-                      on ? "border-indigo-500 bg-indigo-50/60" : "border-slate-200 bg-white hover:border-slate-300"
+                      on ? "border-brand-500 bg-brand-50/60" : "border-slate-200 bg-white hover:border-slate-300"
                     }`}
                   >
                     {on && (
-                      <span className="absolute right-2 top-2 flex h-5 w-5 items-center justify-center rounded-full bg-indigo-600 text-white">
+                      <span className="absolute right-2 top-2 flex h-5 w-5 items-center justify-center rounded-full bg-brand-600 text-white">
                         <CheckIcon sx={{ fontSize: 14 }} />
                       </span>
                     )}
@@ -256,7 +256,7 @@ export function Composer() {
                   label={
                     <span className="flex items-center gap-1">
                       {platformMeta[p].label}
-                      {custom[p] !== undefined && <span className="h-1.5 w-1.5 rounded-full bg-indigo-500" />}
+                      {custom[p] !== undefined && <span className="h-1.5 w-1.5 rounded-full bg-brand-500" />}
                     </span>
                   }
                   sx={{ minHeight: 48 }}
@@ -375,7 +375,7 @@ export function Composer() {
                     key={p}
                     type="button"
                     onClick={() => setPreviewPlatform(p)}
-                    className={`flex h-8 w-8 items-center justify-center rounded-lg border ${activePreview === p ? "border-indigo-500 bg-indigo-50" : "border-slate-200"}`}
+                    className={`flex h-8 w-8 items-center justify-center rounded-lg border ${activePreview === p ? "border-brand-500 bg-brand-50" : "border-slate-200"}`}
                     aria-label={`Xem trước ${platformMeta[p].label}`}
                   >
                     <PlatformIcon platform={p} sx={{ fontSize: 16 }} />

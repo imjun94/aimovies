@@ -90,7 +90,7 @@ export function VideoSourceSection(props: Props) {
   };
 
   const waitingCard = waiting && (
-    <div className="rounded-xl border border-indigo-200 bg-indigo-50/50 p-3">
+    <div className="rounded-xl border border-brand-200 bg-brand-50/50 p-3">
       <div className="flex items-center gap-3">
         {waiting.source === "drive" ? <AddToDriveIcon className="text-emerald-600" /> : <MovieOutlinedIcon className="text-slate-500" />}
         <div className="min-w-0 flex-1">
@@ -148,10 +148,10 @@ export function VideoSourceSection(props: Props) {
               }}
               onClick={() => fileInput.current?.click()}
               className={`flex cursor-pointer flex-col items-center rounded-xl border-2 border-dashed px-6 py-8 text-center transition-colors ${
-                dragOver ? "border-indigo-500 bg-indigo-50" : "border-slate-300 hover:border-indigo-400 hover:bg-slate-50"
+                dragOver ? "border-brand-500 bg-brand-50" : "border-slate-300 hover:border-brand-400 hover:bg-slate-50"
               }`}
             >
-              <CloudUploadOutlinedIcon sx={{ fontSize: 40 }} className="text-indigo-500" />
+              <CloudUploadOutlinedIcon sx={{ fontSize: 40 }} className="text-brand-500" />
               <p className="mt-2 font-semibold">Thả file MP4 vào đây, hoặc bấm để chọn</p>
               <p className="mt-1 text-sm text-slate-500">H.264 + AAC{maxBytes ? ` · tối đa ${formatBytes(maxBytes)}` : ""} · tải lên bắt đầu ngay</p>
             </div>

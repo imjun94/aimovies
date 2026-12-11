@@ -87,10 +87,10 @@ export default function LoginPage() {
   return (
     <div className="grid min-h-screen lg:grid-cols-2">
       <div className="relative hidden overflow-hidden bg-slate-900 p-12 text-white lg:flex lg:flex-col">
-        <div className="absolute -right-32 -top-32 h-96 w-96 rounded-full bg-indigo-600/40 blur-3xl" />
+        <div className="absolute -right-32 -top-32 h-96 w-96 rounded-full bg-brand-600/40 blur-3xl" />
         <div className="absolute -bottom-40 -left-20 h-96 w-96 rounded-full bg-pink-600/30 blur-3xl" />
         <div className="relative flex items-center gap-2.5">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-pink-500 font-black">GU</span>
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-brand-500 to-pink-500 font-black">GU</span>
           <span className="text-lg font-bold">GU Team · Video Studio</span>
         </div>
         <div className="relative mt-auto max-w-md">
@@ -98,7 +98,7 @@ export default function LoginPage() {
           <ul className="mt-6 space-y-3 text-slate-300">
             {FEATURES.map((f) => (
               <li key={f} className="flex gap-2">
-                <CheckCircleOutlineIcon fontSize="small" className="mt-0.5 text-indigo-400" />
+                <CheckCircleOutlineIcon fontSize="small" className="mt-0.5 text-brand-400" />
                 {f}
               </li>
             ))}

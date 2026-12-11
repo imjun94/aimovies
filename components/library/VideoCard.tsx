@@ -31,7 +31,7 @@ export function VideoCard({ video, onDeleted }: { video: Video; onDeleted: () =>
       </CardActionArea>
       <div className="flex flex-1 flex-col gap-2 p-3">
         <div className="flex items-start justify-between gap-2">
-          <Link href={`/library/${video.id}`} className="line-clamp-2 text-sm font-semibold leading-snug hover:text-indigo-600">
+          <Link href={`/library/${video.id}`} className="line-clamp-2 text-sm font-semibold leading-snug hover:text-brand-600">
             {video.title}
           </Link>
           {video.status !== "ready" && <VideoStatusChip status={video.status} />}

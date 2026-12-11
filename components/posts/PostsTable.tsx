@@ -83,7 +83,7 @@ export function PostsTable({ posts, showVideo = true, onDeleted }: { posts: Post
                   </TableCell>
                 )}
                 <TableCell>
-                  <Link href={`/posts/${post.id}`} className="line-clamp-2 max-w-xs text-sm hover:text-indigo-600" onClick={(e) => e.stopPropagation()}>
+                  <Link href={`/posts/${post.id}`} className="line-clamp-2 max-w-xs text-sm hover:text-brand-600" onClick={(e) => e.stopPropagation()}>
                     {post.caption}
                   </Link>
                 </TableCell>
