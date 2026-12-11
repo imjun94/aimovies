@@ -3,8 +3,8 @@ import type { DocumentSnapshot } from "firebase-admin/firestore";
 import type { SessionUser } from "@/lib/auth/session";
 import { adminDb } from "@/lib/firebase/admin";
 import { formatBytes, formatVideoTitle } from "@/lib/format";
-import type { ArchiveUploadInput } from "@/lib/schemas";
-import type { ArchiveVideo, DriveArchive } from "@/lib/types";
+import { archiveEditableSchema, type ArchiveEditable, type ArchiveUploadInput } from "@/lib/schemas";
+import type { ArchiveVideo, DriveArchive, SheetSyncResult } from "@/lib/types";
 import { recordAction } from "./activity";
 import { ApiError } from "./api";
 import { APP_TIMEZONE } from "./env";
@@ -165,12 +165,17 @@ export async function getDriveArchive(): Promise<DriveArchive> {
 
 const toArchiveVideo = (snap: DocumentSnapshot): ArchiveVideo => {
   const video = fromSnapshot<ArchiveVideo>(snap);
-  return { ...video, genre: video.genre ?? "" };
+  return { ...video, genre: video.genre ?? "", driveFolderId: video.driveFolderId ?? null };
 };
 
 export async function listArchiveVideos(): Promise<ArchiveVideo[]> {
   const snap = await archiveVideosCol().orderBy("createdAt", "desc").limit(1000).get();
   return snap.docs.map(toArchiveVideo);
+}
+
+/** The <Genre>/<Name> folder inside the archive folder, created on first use. */
+async function seriesFolder(details: { genre: string; name: string }, rootId: string, accessToken: string): Promise<string> {
+  return childFolder(details.name, await childFolder(details.genre, rootId, accessToken), accessToken);
 }
 
 /** "Tập 1" + "clip.MP4" → "Tập 1.mp4". */
@@ -185,8 +190,7 @@ function driveFileName(episode: string, uploadedName: string): string {
  */
 export async function createArchiveUpload(user: SessionUser, input: ArchiveUploadInput, origin: string): Promise<{ video: ArchiveVideo; uploadUrl: string }> {
   const { accessToken, workspace } = await archiveSession();
-  const genreFolder = await childFolder(input.genre, workspace.folderId, accessToken);
-  const parent = await childFolder(input.name, genreFolder, accessToken);
+  const parent = await seriesFolder(input, workspace.folderId, accessToken);
   const ref = archiveVideosCol().doc();
 
   const res = await fetch(`${DRIVE_UPLOAD}?uploadType=resumable&fields=id`, {
@@ -227,6 +231,7 @@ export async function createArchiveUpload(user: SessionUser, input: ArchiveUploa
     status: "uploading",
     driveFileId: null,
     driveUrl: null,
+    driveFolderId: parent,
     inSheet: false,
     createdBy: user.uid,
     createdByName: user.displayName,
@@ -294,4 +299,95 @@ export async function deleteArchiveUpload(id: string): Promise<void> {
   if (!snap.exists) return;
   if (snap.get("status") !== "uploading") throw new ApiError(409, "Video này đã có trên Google Drive. Hãy xoá trên Drive và trong sheet.");
   await ref.delete();
+}
+
+// --- Sync back from the sheet -------------------------------------------------------------------
+
+/** Sheet columns read back, by header (old English headers too); the order in the sheet doesn't matter. */
+const SYNC_COLUMNS: Record<"id" | keyof ArchiveEditable, string[]> = {
+  id: ["id video", "video id"],
+  genre: ["thể loại", "genre"],
+  name: ["tên phim", "name"],
+  episode: ["tập", "episode"],
+  description: ["mô tả", "description"],
+};
+
+/**
+ * Pulls edits made in the sheet back into the app: rows are matched by "ID video", and genre,
+ * name, episode and description are copied from the columns that exist. The Drive file follows:
+ * renamed to the episode, its description updated, and moved to <Genre>/<Name>. Rows deleted
+ * from the sheet leave the app untouched.
+ */
+export async function syncFromSheet(user: SessionUser): Promise<SheetSyncResult> {
+  const { accessToken, workspace } = await archiveSession();
+  // "A:Z" without a tab name = the first tab, as when appending.
+  const { data } = await google<{ values?: string[][] }>(`${SHEETS}/${workspace.sheetId}/values/A:Z`, accessToken);
+  const [header = [], ...rows] = data.values ?? [];
+  const labels = header.map((h) => h.trim().toLowerCase());
+  const column = Object.fromEntries(Object.entries(SYNC_COLUMNS).map(([key, names]) => [key, labels.findIndex((l) => names.includes(l))])) as Record<keyof typeof SYNC_COLUMNS, number>;
+  if (column.id < 0) throw new ApiError(400, "Sheet không có cột “ID video” ở dòng đầu, nên không biết dòng nào ứng với video nào.");
+
+  const videos = new Map((await listArchiveVideos()).map((v) => [v.id, v]));
+  const result: SheetSyncResult = { rows: 0, updated: 0, moved: 0, skipped: [] };
+
+  for (const [index, row] of rows.entries()) {
+    const rowNumber = index + 2;
+    const id = row[column.id]?.trim();
+    if (!id) continue;
+    result.rows++;
+    const video = videos.get(id);
+    if (!video) {
+      result.skipped.push({ row: rowNumber, reason: "ID video không có trong app" });
+      continue;
+    }
+
+    const cell = (key: keyof ArchiveEditable) => (column[key] >= 0 ? (row[column[key]] ?? "") : video[key]);
+    const parsed = archiveEditableSchema.safeParse({ genre: cell("genre"), name: cell("name"), episode: cell("episode"), description: cell("description") });
+    if (!parsed.success) {
+      result.skipped.push({ row: rowNumber, reason: parsed.error.issues[0].message });
+      continue;
+    }
+    const next = parsed.data;
+    const changed = (Object.keys(next) as (keyof ArchiveEditable)[]).some((k) => next[k] !== video[k]);
+
+    let driveFolderId = video.driveFolderId;
+    if (video.status === "ready" && video.driveFileId && (changed || !driveFolderId)) {
+      try {
+        const moved = await syncDriveFile(video, next, workspace.folderId, accessToken);
+        driveFolderId = moved.folderId;
+        if (moved.moved) result.moved++;
+      } catch (err) {
+        console.error(`[drive-archive] sync: Drive file of ${id} not updated`, err);
+        result.skipped.push({ row: rowNumber, reason: "đã cập nhật trong app nhưng không đổi được file trên Drive" });
+      }
+    }
+
+    if (changed || driveFolderId !== video.driveFolderId) {
+      await archiveVideosCol()
+        .doc(id)
+        .update({ ...next, title: formatVideoTitle(next.name, next.episode), driveFolderId, updatedAt: new Date() });
+    }
+    if (changed) result.updated++;
+  }
+
+  if (result.updated > 0) await recordAction(user, "archive_sync", `vừa đồng bộ Kho Drive từ Google Sheet (${result.updated} video thay đổi)`, "/archive");
+  return result;
+}
+
+/** Renames the Drive file to the episode, updates its description and moves it to <Genre>/<Name>. */
+async function syncDriveFile(video: ArchiveVideo, next: ArchiveEditable, rootId: string, accessToken: string): Promise<{ folderId: string; moved: boolean }> {
+  const fileId = encodeURIComponent(video.driveFileId!);
+  const target = await seriesFolder(next, rootId, accessToken);
+  const { data: file } = await google<{ parents?: string[] }>(`${DRIVE_FILES}/${fileId}?fields=parents`, accessToken);
+  const from = (file.parents ?? []).filter((p) => p !== target);
+  const params = new URLSearchParams({ fields: "id" });
+  if (from.length || !file.parents?.includes(target)) {
+    params.set("addParents", target);
+    if (from.length) params.set("removeParents", from.join(","));
+  }
+  await google(`${DRIVE_FILES}/${fileId}?${params}`, accessToken, {
+    method: "PATCH",
+    body: { name: driveFileName(next.episode, video.fileName), description: next.description },
+  });
+  return { folderId: target, moved: params.has("addParents") };
 }

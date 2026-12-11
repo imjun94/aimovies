@@ -9,10 +9,12 @@ import ErrorOutlineIcon from "@mui/icons-material/ErrorOutlineOutlined";
 import FolderOutlinedIcon from "@mui/icons-material/FolderOutlined";
 import OpenInNewIcon from "@mui/icons-material/OpenInNew";
 import SearchIcon from "@mui/icons-material/Search";
+import SyncIcon from "@mui/icons-material/Sync";
 import TableChartOutlinedIcon from "@mui/icons-material/TableChartOutlined";
 import Alert from "@mui/material/Alert";
 import Button from "@mui/material/Button";
 import Chip from "@mui/material/Chip";
+import CircularProgress from "@mui/material/CircularProgress";
 import IconButton from "@mui/material/IconButton";
 import InputAdornment from "@mui/material/InputAdornment";
 import LinearProgress from "@mui/material/LinearProgress";
@@ -32,7 +34,7 @@ import { EmptyState, PageHeader } from "@/components/ui";
 import { apiFetch, archiveConnectUrl, useArchiveVideos, useDriveArchive } from "@/lib/client/api";
 import { useArchiveUploads, type ArchiveUploadJob } from "@/lib/client/archive-upload";
 import { formatBytes, formatDateTime } from "@/lib/format";
-import type { ArchiveVideo } from "@/lib/types";
+import type { ArchiveVideo, SheetSyncResult } from "@/lib/types";
 
 /** An upload still unfinished after this long was abandoned (tab closed mid-upload). */
 const INTERRUPTED_AFTER_MS = 6 * 60 * 60 * 1000;
@@ -42,6 +44,23 @@ export default function ArchivePage() {
   const notify = useNotify();
   const { data: archive, error: archiveError } = useDriveArchive();
   const { data: videos, error, isLoading, mutate } = useArchiveVideos();
+  const [syncing, setSyncing] = useState(false);
+
+  /** Pulls edits made in the sheet (genre, name, episode, description) back into the app and Drive. */
+  const syncFromSheet = async () => {
+    setSyncing(true);
+    try {
+      const r = await apiFetch<SheetSyncResult>("/api/archive/sync", { method: "POST" });
+      await mutate();
+      const done = r.updated || r.moved ? `Đã cập nhật ${r.updated} video${r.moved ? `, chuyển ${r.moved} file trên Drive` : ""}.` : `Không có thay đổi (${r.rows} dòng).`;
+      const skipped = r.skipped.length ? ` Bỏ qua ${r.skipped.length} dòng: ${r.skipped.slice(0, 3).map((s) => `dòng ${s.row} (${s.reason})`).join(", ")}${r.skipped.length > 3 ? "…" : ""}.` : "";
+      notify(done + skipped, r.skipped.length ? "warning" : "success");
+    } catch (err) {
+      notify(err instanceof Error ? err.message : "Không đồng bộ được từ sheet.", "error");
+    } finally {
+      setSyncing(false);
+    }
+  };
   const [adding, setAdding] = useState(false);
   const [query, setQuery] = useState("");
 
@@ -67,9 +86,18 @@ export default function ArchivePage() {
         actions={
           <>
             {archive?.sheetUrl && (
-              <Button variant="outlined" href={archive.sheetUrl} target="_blank" rel="noopener" startIcon={<TableChartOutlinedIcon />}>
-                Mở sheet
-              </Button>
+              <>
+                <Button variant="outlined" href={archive.sheetUrl} target="_blank" rel="noopener" startIcon={<TableChartOutlinedIcon />}>
+                  Mở sheet
+                </Button>
+                <Tooltip title="Lấy thay đổi về thể loại, tên phim, tập, mô tả từ Google Sheet vào app; file trên Drive được đổi tên và chuyển thư mục theo">
+                  <span>
+                    <Button variant="outlined" onClick={syncFromSheet} disabled={syncing} startIcon={syncing ? <CircularProgress size={16} /> : <SyncIcon />}>
+                      Đồng bộ từ sheet
+                    </Button>
+                  </span>
+                </Tooltip>
+              </>
             )}
             {archive?.folderUrl && (
               <Button variant="outlined" href={archive.folderUrl} target="_blank" rel="noopener" startIcon={<FolderOutlinedIcon />}>

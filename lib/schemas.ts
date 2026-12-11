@@ -46,6 +46,10 @@ export const archiveUploadSchema = videoDetailsSchema.extend({
 });
 export type ArchiveUploadInput = z.infer<typeof archiveUploadSchema>;
 
+/** The fields of an archive video that can be edited in the sheet and synced back. */
+export const archiveEditableSchema = archiveUploadSchema.pick({ genre: true, name: true, episode: true, description: true });
+export type ArchiveEditable = z.infer<typeof archiveEditableSchema>;
+
 export const updateSettingsSchema = z.object({
   maxUploadBytes: z
     .number()

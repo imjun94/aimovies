@@ -6,7 +6,7 @@
  */
 export const LATEST_ACTION_PATH = "latest-action";
 
-export type ActionType = "archive_upload" | "library_upload" | "post_created" | "settings_changed";
+export type ActionType = "archive_upload" | "archive_sync" | "library_upload" | "post_created" | "settings_changed";
 
 export interface LatestAction {
   /** New for every action, so two identical actions still show twice. */

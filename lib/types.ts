@@ -146,12 +146,25 @@ export interface ArchiveVideo {
   status: ArchiveVideoStatus;
   driveFileId: string | null;
   driveUrl: string | null;
+  /** The <Genre>/<Name> folder the file is in; null for uploads made before it was recorded. */
+  driveFolderId: string | null;
   /** Logged in the archive sheet. Stays false if writing the row failed; completing again retries it. */
   inSheet: boolean;
   createdBy: string;
   createdByName: string;
   createdAt: string;
   updatedAt: string;
+}
+
+/** What "Đồng bộ từ sheet" changed (POST /api/archive/sync). */
+export interface SheetSyncResult {
+  /** Data rows read from the sheet. */
+  rows: number;
+  /** Videos whose genre, name, episode or description changed. */
+  updated: number;
+  /** Files moved to another <Genre>/<Name> folder on Drive. */
+  moved: number;
+  skipped: { row: number; reason: string }[];
 }
 
 /** The team's archive Drive: the linked account and where its folder and sheet are. */

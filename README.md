@@ -86,6 +86,11 @@ the team members and their online status on the left and the team's single conve
   require that claim, so other Google accounts can't read or write.
 - Members come from `GET /api/chat/users`: allow-listed people in Firestore `users` (signed in at least once).
 
+4. **Đồng bộ từ sheet** (`POST /api/archive/sync`) pulls edits made in the sheet back: rows are matched by **ID video**,
+   and **Thể loại**, **Tên phim**, **Tập**, **Mô tả** (found by header, any column order) update the app. The Drive file
+   follows: renamed to the episode, description updated, moved to `<Genre>/<Name>/`. Rows deleted from the sheet leave
+   the app as is; invalid rows are skipped and reported.
+
 ## Activity toasts
 
 After each team action the server overwrites `latest-action` in the Realtime Database
