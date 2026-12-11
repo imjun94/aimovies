@@ -1,6 +1,5 @@
 "use client";
 
-import AddToDriveIcon from "@mui/icons-material/AddToDrive";
 import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutlineOutlined";
 import CloudUploadOutlinedIcon from "@mui/icons-material/CloudUploadOutlined";
 import EventOutlinedIcon from "@mui/icons-material/EventOutlined";
@@ -16,7 +15,7 @@ import TextField from "@mui/material/TextField";
 import ToggleButton from "@mui/material/ToggleButton";
 import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
 import { useMemo, useRef, useState } from "react";
-import { useSessionUser } from "@/components/auth/SessionProvider";
+import { DriveButton, useDriveLinkOutcome } from "@/components/DriveButton";
 import { IngestJobRow } from "@/components/library/IngestJobRow";
 import { VideoCard } from "@/components/library/VideoCard";
 import { useNotify } from "@/components/providers/ToastProvider";
@@ -29,8 +28,8 @@ type StatusFilter = "all" | VideoStatus;
 type Sort = "newest" | "oldest" | "most_posted";
 
 export default function LibraryPage() {
-  const me = useSessionUser();
   const notify = useNotify();
+  useDriveLinkOutcome();
   const { data: videos, error, isLoading, mutate } = useLibraryVideos();
   const { data: posts } = usePosts();
   const fileInput = useRef<HTMLInputElement>(null);
@@ -72,9 +71,7 @@ export default function LibraryPage() {
         subtitle="Videos saved in Cloudflare R2, ready to post again any time."
         actions={
           <>
-            <Button variant="outlined" startIcon={<AddToDriveIcon />} onClick={() => importFromDrive(me.email)}>
-              Import from Drive
-            </Button>
+            <DriveButton label="Import from Drive" onPick={importFromDrive} returnTo="/library" />
             <Button variant="contained" startIcon={<CloudUploadOutlinedIcon />} onClick={() => fileInput.current?.click()}>
               Upload
             </Button>

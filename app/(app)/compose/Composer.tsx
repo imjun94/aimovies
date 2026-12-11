@@ -21,7 +21,7 @@ import Typography from "@mui/material/Typography";
 import { useRouter, useSearchParams } from "next/navigation";
 import { io } from "next/cache";
 import { use, useMemo, useState, type ReactNode } from "react";
-import { useSessionUser } from "@/components/auth/SessionProvider";
+import { useDriveLinkOutcome } from "@/components/DriveButton";
 import { platformMeta, PlatformIcon } from "@/components/PlatformIcon";
 import { useNotify } from "@/components/providers/ToastProvider";
 import { PageHeader } from "@/components/ui";
@@ -82,14 +82,15 @@ export function Composer() {
   use(io());
   const params = useSearchParams();
   const router = useRouter();
-  const me = useSessionUser();
   const notify = useNotify();
+  useDriveLinkOutcome();
   const { data: config } = useConfig();
   const { data: libraryVideos } = useLibraryVideos();
   const { data: posts } = usePosts();
 
   const initialLibraryVideo = params.get("videoId");
-  const [source, setSource] = useState<VideoSource>(initialLibraryVideo ? "library" : "computer");
+  // ?source=drive: back from linking Google Drive, so reopen the Drive tab.
+  const [source, setSource] = useState<VideoSource>(initialLibraryVideo ? "library" : params.get("source") === "drive" ? "drive" : "computer");
   const [libraryVideoId, setLibraryVideoId] = useState<string | null>(initialLibraryVideo);
   const [saveToLibrary, setSaveToLibrary] = useState(true);
   // Composer uploads stay "pending" until the post decides whether they're kept (saveToLibrary).
@@ -189,7 +190,7 @@ export function Composer() {
               onSaveToLibraryChange={setSaveToLibrary}
               job={job}
               onUpload={(file) => uploadFiles([file])}
-              onPickFromDrive={() => importFromDrive(me.email)}
+              onPickFromDrive={importFromDrive}
               libraryVideos={libraryVideos}
               libraryVideoId={libraryVideoId}
               onLibraryVideoChange={setLibraryVideoId}

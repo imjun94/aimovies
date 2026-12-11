@@ -1,9 +1,10 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import { ALLOWED_VIDEO_TYPES, MAX_UPLOAD_BYTES, type ImportDriveInput, type UploadUrlInput } from "@/lib/schemas";
+import { formatBytes } from "@/lib/format";
+import { ALLOWED_VIDEO_TYPES, DEFAULT_MAX_UPLOAD_BYTES, type ImportDriveInput, type UploadUrlInput } from "@/lib/schemas";
 import type { Video } from "@/lib/types";
-import { apiFetch } from "./api";
+import { apiFetch, useConfig } from "./api";
 import { pickDriveVideo, type PickedDriveFile } from "./drive-picker";
 
 /** Reads duration in the browser from the <video> element's metadata (architecture §5.3). */
@@ -37,15 +38,17 @@ function putWithProgress(url: string, file: File, onProgress: (percent: number) 
   });
 }
 
-export function validateVideoFile(file: File): string | null {
+/** Quick check before uploading; the server checks again against the limit in Settings. */
+export function validateVideoFile(file: File, maxBytes: number): string | null {
   if (!(ALLOWED_VIDEO_TYPES as readonly string[]).includes(file.type)) return "Only MP4 (H.264 + AAC) videos are supported.";
-  if (file.size > MAX_UPLOAD_BYTES) return "Video is larger than 4 GB.";
+  if (file.size > maxBytes) return `“${file.name}” is ${formatBytes(file.size)}, over the ${formatBytes(maxBytes)} limit set in Settings.`;
   return null;
 }
 
 /** Browser → R2 upload (architecture §6.2): create doc + presigned URL, PUT the file, confirm. */
-export async function uploadVideoFile(file: File, saveToLibrary: boolean, onProgress: (percent: number) => void): Promise<Video> {
-  const invalid = validateVideoFile(file);
+export async function uploadVideoFile(file: File, opts: { saveToLibrary: boolean; maxBytes: number }, onProgress: (percent: number) => void): Promise<Video> {
+  const { saveToLibrary } = opts;
+  const invalid = validateVideoFile(file, opts.maxBytes);
   if (invalid) throw new Error(invalid);
   const body: UploadUrlInput = {
     fileName: file.name,
@@ -60,11 +63,9 @@ export async function uploadVideoFile(file: File, saveToLibrary: boolean, onProg
 }
 
 export function importPickedDriveFile(picked: PickedDriveFile, saveToLibrary: boolean): Promise<Video> {
-  const body: ImportDriveInput = { fileId: picked.id, accessToken: picked.accessToken, saveToLibrary };
+  const body: ImportDriveInput = { fileId: picked.id, saveToLibrary };
   return apiFetch<Video>("/api/videos/import-drive", { body });
 }
-
-const CANCELLED_CODES = new Set(["auth/popup-closed-by-user", "auth/cancelled-popup-request", "auth/user-cancelled"]);
 
 export interface IngestJob {
   key: string;
@@ -83,6 +84,7 @@ export interface IngestJob {
  */
 export function useIngestJobs({ saveToLibrary, onReady, onError }: { saveToLibrary: boolean; onReady?: (video: Video) => void; onError?: (message: string) => void }) {
   const [jobs, setJobs] = useState<IngestJob[]>([]);
+  const maxBytes = useConfig().data?.maxUploadBytes ?? DEFAULT_MAX_UPLOAD_BYTES;
 
   const update = useCallback((key: string, patch: Partial<IngestJob>) => setJobs((js) => js.map((j) => (j.key === key ? { ...j, ...patch } : j))), []);
 
@@ -104,20 +106,19 @@ export function useIngestJobs({ saveToLibrary, onReady, onError }: { saveToLibra
     (files: File[]) => {
       for (const file of files) {
         const job: IngestJob = { key: crypto.randomUUID(), name: file.name, source: "upload", phase: "transferring", progress: 0, error: null, video: null };
-        void run(job, (onProgress) => uploadVideoFile(file, saveToLibrary, onProgress));
+        void run(job, (onProgress) => uploadVideoFile(file, { saveToLibrary, maxBytes }, onProgress));
       }
     },
-    [run, saveToLibrary],
+    [maxBytes, run, saveToLibrary],
   );
 
   const importFromDrive = useCallback(
-    async (loginHint: string) => {
+    async () => {
       let picked: PickedDriveFile | null;
       try {
-        picked = await pickDriveVideo(loginHint);
+        picked = await pickDriveVideo();
       } catch (err) {
-        const code = (err as { code?: string }).code;
-        if (!code || !CANCELLED_CODES.has(code)) onError?.(err instanceof Error ? err.message : "Couldn't open Google Drive.");
+        onError?.(err instanceof Error ? err.message : "Couldn't open Google Drive.");
         return;
       }
       if (!picked) return;

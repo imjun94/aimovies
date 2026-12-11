@@ -25,6 +25,10 @@ npm run dev                                 # http://localhost:3000
 
    **Google Drive API**. The browser API key must allow the Picker API (or set `NEXT_PUBLIC_GOOGLE_PICKER_API_KEY`).
     The app asks for the `drive.file` scope only, so users see just the files they pick.
+    Each person links their Drive once in **Settings → Linked services** (OAuth with offline access); the server
+    keeps the refresh token, encrypted with `TOKEN_ENCRYPTION_KEY`, in `users/{uid}/integrations/google-drive`.
+    Set `GOOGLE_OAUTH_CLIENT_ID` / `GOOGLE_OAUTH_CLIENT_SECRET` from a Web OAuth client in the same project as
+    Firebase, and add `<origin>/api/integrations/google-drive/callback` as an Authorized redirect URI for each domain.
 4. **Upload-Post**: Basic plan or higher (the Free plan has no TikTok). Create one profile, connect the 4 accounts
 
    (Instagram must be a Business/Creator account, Facebook a Page) and put the profile name in `UPLOAD_POST_USER`.
@@ -37,7 +41,8 @@ npm run dev                                 # http://localhost:3000
 1. **New post** (`/compose`): pick a video from the computer, Google Drive, or the library. All 4 platforms are selected by default.
 2. The video is always uploaded to R2 first, because Upload-Post needs a URL to fetch and Vercel limits request bodies to 4.5 MB.
 
-   Computer uploads go browser → R2 directly; Drive files are streamed server → R2 (up to 4 GB, MP4 only).
+   Computer uploads go browser → R2 directly; Drive files are streamed server → R2 (MP4 only). The size limit (default 4 GB, at most 5 GB)
+   is set in **Settings** and stored in Firestore `config/app`.
 3. **"Save this video to the library"** decides what happens to the file:
    - **On**: the video stays in the library and can be reused.
    - **Off**: the file is temporary. It is deleted once every platform has published, or 7 days after the last
@@ -69,6 +74,7 @@ Pages
 | `/compose?videoId=` | Video source, platforms, captions, YouTube and TikTok options, post now or schedule |
 | `/posts` | Post history with status tabs and filters |
 | `/posts/[postId]` | Per-platform status, links, errors, retry failed platforms, Upload-Post IDs |
+| `/settings` | Team upload size limit, and your linked Google Drive |
 
 ## Where things live
 

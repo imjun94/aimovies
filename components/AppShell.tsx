@@ -4,6 +4,7 @@ import AddCircleOutlineIcon from "@mui/icons-material/AddCircleOutlineOutlined";
 import HistoryIcon from "@mui/icons-material/History";
 import LogoutIcon from "@mui/icons-material/Logout";
 import MenuIcon from "@mui/icons-material/Menu";
+import SettingsOutlinedIcon from "@mui/icons-material/SettingsOutlined";
 import VideoLibraryOutlinedIcon from "@mui/icons-material/VideoLibraryOutlined";
 import Avatar from "@mui/material/Avatar";
 import Button from "@mui/material/Button";
@@ -25,6 +26,7 @@ const NAV = [
   { href: "/library", label: "Library", Icon: VideoLibraryOutlinedIcon },
   { href: "/compose", label: "New post", Icon: AddCircleOutlineIcon },
   { href: "/posts", label: "Posts", Icon: HistoryIcon },
+  { href: "/settings", label: "Settings", Icon: SettingsOutlinedIcon },
 ];
 
 const SIDEBAR_WIDTH = 248;

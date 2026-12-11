@@ -3,7 +3,11 @@ import { PLATFORMS, TIKTOK_PRIVACY_LEVELS } from "./types";
 
 /** Request bodies for the /api routes. Shared so the client can type its requests. */
 
-export const MAX_UPLOAD_BYTES = 4_000_000_000; // architecture §11.5
+/** Default per-video limit (architecture §11.5); admins change it in Settings (`config/app`). */
+export const DEFAULT_MAX_UPLOAD_BYTES = 4_000_000_000;
+/** Hard ceiling for the setting: a browser upload is one presigned PUT, and R2 caps single PUTs just under 5 GiB. */
+export const UPLOAD_LIMIT_CEILING_BYTES = 5_000_000_000;
+export const UPLOAD_LIMIT_FLOOR_BYTES = 100_000_000;
 export const ALLOWED_VIDEO_TYPES = ["video/mp4"] as const;
 
 const platform = z.enum(PLATFORMS);
@@ -11,7 +15,8 @@ const platform = z.enum(PLATFORMS);
 export const uploadUrlSchema = z.object({
   fileName: z.string().min(1).max(255),
   contentType: z.enum(ALLOWED_VIDEO_TYPES, { message: "Only MP4 videos are supported" }),
-  sizeBytes: z.number().int().positive().max(MAX_UPLOAD_BYTES, { message: "Video is larger than 4 GB" }),
+  /** Checked against the current limit from Settings on the server. */
+  sizeBytes: z.number().int().positive(),
   durationSec: z.number().positive().nullable(),
   /** true from the Library page; false from the composer (decided when posting). */
   saveToLibrary: z.boolean(),
@@ -20,10 +25,18 @@ export type UploadUrlInput = z.infer<typeof uploadUrlSchema>;
 
 export const importDriveSchema = z.object({
   fileId: z.string().min(1).max(200),
-  accessToken: z.string().min(1),
   saveToLibrary: z.boolean(),
 });
 export type ImportDriveInput = z.infer<typeof importDriveSchema>;
+
+export const updateSettingsSchema = z.object({
+  maxUploadBytes: z
+    .number()
+    .int()
+    .min(UPLOAD_LIMIT_FLOOR_BYTES, { message: "The upload limit must be at least 0.1 GB" })
+    .max(UPLOAD_LIMIT_CEILING_BYTES, { message: "The upload limit can be at most 5 GB" }),
+});
+export type UpdateSettingsInput = z.infer<typeof updateSettingsSchema>;
 
 export const updateVideoSchema = z.object({
   title: z.string().trim().min(1).max(200),

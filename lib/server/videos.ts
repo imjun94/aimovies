@@ -2,12 +2,14 @@ import "server-only";
 import { FieldValue } from "firebase-admin/firestore";
 import type { SessionUser } from "@/lib/auth/session";
 import { titleFromFileName } from "@/lib/format";
-import { MAX_UPLOAD_BYTES, type ImportDriveInput, type UploadUrlInput } from "@/lib/schemas";
+import type { ImportDriveInput, UploadUrlInput } from "@/lib/schemas";
 import type { Video, VideoRetention } from "@/lib/types";
 import { ApiError } from "./api";
 import { getDriveFileMeta, openDriveFileStream } from "./drive";
 import { fromSnapshot, postsCol, videosCol } from "./firestore";
+import { driveAccessToken } from "./google-drive-link";
 import { deleteObject, headObject, presignDownload, presignUpload, uploadStream, videoObjectKey } from "./r2";
+import { assertUploadSize } from "./settings";
 
 const STALE_MS = 24 * 60 * 60 * 1000;
 
@@ -54,6 +56,7 @@ function newVideoDoc(user: SessionUser, fields: { id: string; title: string; sou
 
 /** Step 1 of a browser upload (architecture §6.2): create the doc and a presigned PUT URL. */
 export async function createUpload(user: SessionUser, input: UploadUrlInput): Promise<{ video: Video; uploadUrl: string }> {
+  await assertUploadSize(input.sizeBytes, input.fileName);
   const ref = videosCol().doc();
   await ref.set(
     newVideoDoc(user, {
@@ -83,20 +86,23 @@ export async function completeUpload(id: string): Promise<Video> {
     await ref.update({ status: "failed", error: "The upload didn't finish. Try again.", updatedAt: new Date() });
     throw new ApiError(400, "The upload didn't finish. Try again.");
   }
-  if (head.sizeBytes > MAX_UPLOAD_BYTES) {
+  try {
+    await assertUploadSize(head.sizeBytes);
+  } catch (err) {
     await deleteObject(video.r2Key);
-    await ref.update({ status: "failed", error: "Video is larger than 4 GB.", updatedAt: new Date() });
-    throw new ApiError(400, "Video is larger than 4 GB.");
+    await ref.update({ status: "failed", error: (err as Error).message, updatedAt: new Date() });
+    throw err;
   }
   await ref.update({ status: "ready", sizeBytes: head.sizeBytes, error: null, updatedAt: new Date() });
   return fromSnapshot<Video>(await ref.get());
 }
 
-/** Streams one picked Drive file into R2 (architecture §6.3). The access token is used once and never stored. */
+/** Streams one picked Drive file into R2 (architecture §6.3), using the user's linked Drive. */
 export async function importFromDrive(user: SessionUser, input: ImportDriveInput): Promise<Video> {
-  const meta = await getDriveFileMeta(input.fileId, input.accessToken);
+  const { accessToken } = await driveAccessToken(user.uid);
+  const meta = await getDriveFileMeta(input.fileId, accessToken);
   if (meta.mimeType !== "video/mp4") throw new ApiError(400, `“${meta.name}” isn't an MP4 video. Only MP4 (H.264 + AAC) is supported.`);
-  if (meta.sizeBytes > MAX_UPLOAD_BYTES) throw new ApiError(400, `“${meta.name}” is larger than 4 GB.`);
+  await assertUploadSize(meta.sizeBytes, meta.name);
 
   const ref = videosCol().doc();
   await ref.set(
@@ -113,7 +119,7 @@ export async function importFromDrive(user: SessionUser, input: ImportDriveInput
   );
 
   try {
-    await uploadStream(videoObjectKey(ref.id), await openDriveFileStream(meta.id, input.accessToken), "video/mp4");
+    await uploadStream(videoObjectKey(ref.id), await openDriveFileStream(meta.id, accessToken), "video/mp4");
   } catch (err) {
     const message = err instanceof ApiError ? err.message : "Copying the file from Google Drive failed.";
     await ref.update({ status: "failed", error: message, updatedAt: new Date() });

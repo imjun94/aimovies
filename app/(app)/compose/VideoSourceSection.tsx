@@ -15,6 +15,7 @@ import Typography from "@mui/material/Typography";
 import { useRef, useState } from "react";
 import { IngestJobRow } from "@/components/library/IngestJobRow";
 import { VideoThumb } from "@/components/VideoThumb";
+import { DriveButton } from "@/components/DriveButton";
 import type { IngestJob } from "@/lib/client/ingest";
 import { formatBytes, formatDuration } from "@/lib/format";
 import type { Video } from "@/lib/types";
@@ -106,14 +107,10 @@ export function VideoSourceSection(props: Props) {
       {source === "drive" && (
         <>
           {job && <IngestJobRow job={job} />}
-          {!busy && (
-            <Button variant="outlined" startIcon={<AddToDriveIcon />} onClick={props.onPickFromDrive}>
-              {job ? "Choose a different file" : "Choose from Google Drive"}
-            </Button>
-          )}
+          {!busy && <DriveButton label={job ? "Choose a different file" : "Choose from Google Drive"} onPick={props.onPickFromDrive} returnTo="/compose?source=drive" />}
           {!job && (
             <Typography variant="caption" color="text.secondary" component="p">
-              Google asks for access to the file you pick only. The server copies it into storage, which can take a minute for large files.
+              The app can open only the files you pick. The server copies the file into storage, which can take a minute for large files.
             </Typography>
           )}
         </>

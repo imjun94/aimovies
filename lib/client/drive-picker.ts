@@ -1,16 +1,16 @@
 "use client";
 
-import { getDriveAccessToken } from "@/lib/firebase/client";
+import { apiFetch } from "./api";
 
 /**
  * Google Picker for one MP4 video (architecture §6.3). Uses the drive.file scope, so the
- * app can only open the file the user picks. Returns null if the user closes the Picker.
+ * app can only open the file the user picks. The access token comes from the user's linked
+ * Drive (Settings → Linked services), so no Google popup. Returns null if the Picker is closed.
  */
 
 export interface PickedDriveFile {
   id: string;
   name: string;
-  accessToken: string;
 }
 
 // Minimal typings for the parts of gapi / google.picker used here.
@@ -69,8 +69,8 @@ function loadPicker(): Promise<PickerApi> {
 const projectNumber = () => process.env.NEXT_PUBLIC_FIREBASE_APP_ID?.split(":")[1] ?? "";
 const developerKey = () => process.env.NEXT_PUBLIC_GOOGLE_PICKER_API_KEY || process.env.NEXT_PUBLIC_FIREBASE_API_KEY || "";
 
-export async function pickDriveVideo(loginHint: string): Promise<PickedDriveFile | null> {
-  const [picker, accessToken] = await Promise.all([loadPicker(), getDriveAccessToken(loginHint)]);
+export async function pickDriveVideo(): Promise<PickedDriveFile | null> {
+  const [picker, { accessToken }] = await Promise.all([loadPicker(), apiFetch<{ accessToken: string }>("/api/integrations/google-drive/token", { method: "POST" })]);
   return new Promise((resolve) => {
     const view = new picker.DocsView(picker.ViewId.DOCS_VIDEOS);
     view.setMimeTypes("video/mp4");
@@ -83,7 +83,7 @@ export async function pickDriveVideo(loginHint: string): Promise<PickedDriveFile
       .setDeveloperKey(developerKey())
       .setAppId(projectNumber())
       .setCallback((data) => {
-        if (data.action === picker.Action.PICKED && data.docs?.[0]) resolve({ id: data.docs[0].id, name: data.docs[0].name, accessToken });
+        if (data.action === picker.Action.PICKED && data.docs?.[0]) resolve({ id: data.docs[0].id, name: data.docs[0].name });
         else if (data.action === picker.Action.CANCEL) resolve(null);
       })
       .build()

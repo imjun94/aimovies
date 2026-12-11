@@ -15,5 +15,6 @@ export const PUBLIC_PATHS = ["/login", "/pending"];
 
 /** Only allow same-site relative paths after sign-in, to avoid open redirects. */
 export function safeNextPath(next: string | null | undefined): string {
-  return next && next.startsWith("/") && !next.startsWith("//") ? next : "/library";
+  // "/\\host" is treated like "//host" by browsers, so reject both.
+  return next && next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/\\") ? next : "/library";
 }

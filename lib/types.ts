@@ -92,7 +92,27 @@ export interface AppConfig {
   defaultPlatforms: Platform[];
   /** How far ahead a post can be scheduled (limited by presigned link lifetime unless a public R2 domain is set). */
   maxScheduleDays: number;
+  /** Per-video size limit from Settings. */
   maxUploadBytes: number;
+}
+
+/** Team-wide settings, stored in Firestore `config/app`. */
+export interface AppSettings {
+  maxUploadBytes: number;
+  updatedAt: string | null;
+  updatedByName: string | null;
+}
+
+/** A user's linked Google Drive account. The refresh token never leaves the server. */
+export interface DriveLink {
+  email: string;
+  linkedAt: string;
+}
+
+export interface Integrations {
+  /** false until GOOGLE_OAUTH_CLIENT_ID / _SECRET and TOKEN_ENCRYPTION_KEY are set on the server. */
+  googleDriveAvailable: boolean;
+  googleDrive: DriveLink | null;
 }
 
 export interface PostDetail {

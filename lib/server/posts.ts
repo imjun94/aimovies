@@ -1,6 +1,6 @@
 import "server-only";
 import type { SessionUser } from "@/lib/auth/session";
-import { MAX_UPLOAD_BYTES, type CreatePostInput } from "@/lib/schemas";
+import type { CreatePostInput } from "@/lib/schemas";
 import { deriveOverallStatus, failedPlatforms, isOpenTarget, OPEN_POST_STATUSES } from "@/lib/status";
 import type { AppConfig, Post, PostDetail, PostTarget, Submission, Video } from "@/lib/types";
 import { PLATFORMS } from "@/lib/types";
@@ -8,6 +8,7 @@ import { ApiError } from "./api";
 import { APP_TIMEZONE, requireEnv } from "./env";
 import { fromSnapshot, nowIso, postsCol, videosCol } from "./firestore";
 import { deleteObject, hasPublicDomain, MAX_PRESIGN_SECONDS, presignDownload, publicObjectUrl } from "./r2";
+import { getSettings } from "./settings";
 import { fetchSubmissionStatus, submitToUploadPost } from "./upload-post";
 import { getVideo, getVideoOrThrow, recordPostCreated } from "./videos";
 
@@ -19,14 +20,16 @@ const TEMP_RETRY_WINDOW_MS = 7 * DAY_MS;
 /** Upload-Post must still be able to download the video this long after the publish time. */
 const LINK_GRACE_SECONDS = DAY_MS / 1000;
 
-export function getAppConfig(): AppConfig {
+/** Without a public R2 domain the link is presigned, and presigned links last at most 7 days. */
+const maxScheduleDays = () => (hasPublicDomain() ? 365 : Math.floor((MAX_PRESIGN_SECONDS - LINK_GRACE_SECONDS) / 86400));
+
+export async function getAppConfig(): Promise<AppConfig> {
   return {
     uploadPostUser: requireEnv("UPLOAD_POST_USER"),
     timezone: APP_TIMEZONE,
     defaultPlatforms: [...PLATFORMS],
-    // Without a public R2 domain the link is presigned, and presigned links last at most 7 days.
-    maxScheduleDays: hasPublicDomain() ? 365 : Math.floor((MAX_PRESIGN_SECONDS - LINK_GRACE_SECONDS) / 86400),
-    maxUploadBytes: MAX_UPLOAD_BYTES,
+    maxScheduleDays: maxScheduleDays(),
+    maxUploadBytes: (await getSettings()).maxUploadBytes,
   };
 }
 
@@ -41,9 +44,9 @@ async function videoLinkFor(video: Video, scheduledAt: Date | null): Promise<str
 function assertScheduleAllowed(scheduledAt: Date | null) {
   if (!scheduledAt) return;
   if (scheduledAt.getTime() < Date.now() + 60_000) throw new ApiError(400, "The schedule time must be at least a minute in the future.");
-  const { maxScheduleDays } = getAppConfig();
-  if (scheduledAt.getTime() > Date.now() + maxScheduleDays * DAY_MS) {
-    throw new ApiError(400, `Posts can be scheduled at most ${maxScheduleDays} days ahead.`);
+  const days = maxScheduleDays();
+  if (scheduledAt.getTime() > Date.now() + days * DAY_MS) {
+    throw new ApiError(400, `Posts can be scheduled at most ${days} days ahead.`);
   }
 }
 

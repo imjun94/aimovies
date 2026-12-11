@@ -2,7 +2,7 @@
 
 import useSWR, { type SWRConfiguration } from "swr";
 import { OPEN_POST_STATUSES } from "@/lib/status";
-import type { AppConfig, Post, PostDetail, Video } from "@/lib/types";
+import type { AppConfig, AppSettings, Integrations, Post, PostDetail, Video } from "@/lib/types";
 
 export class ApiClientError extends Error {
   constructor(
@@ -32,6 +32,14 @@ export async function apiFetch<T>(url: string, init?: { method?: string; body?: 
 const fetcher = <T,>(url: string) => apiFetch<T>(url);
 
 export const useConfig = () => useSWR<AppConfig>("/api/config", fetcher, { revalidateOnFocus: false });
+
+export const useSettings = () => useSWR<AppSettings>("/api/settings", fetcher);
+
+/** The signed-in user's linked services (Google Drive). */
+export const useIntegrations = () => useSWR<Integrations>("/api/integrations", fetcher, { revalidateOnFocus: true });
+
+/** Full-page navigation into the Drive link flow; Google sends the user back to `next`. */
+export const driveConnectUrl = (next: string) => `/api/integrations/google-drive/connect?next=${encodeURIComponent(next)}`;
 
 export const useLibraryVideos = (opts?: SWRConfiguration) => useSWR<Video[]>("/api/videos", fetcher, opts);
 
