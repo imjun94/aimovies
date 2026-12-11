@@ -16,45 +16,50 @@ npm run dev                                 # http://localhost:3000
 
 1. **Firebase**: enable Authentication → Google provider. Add your domains (localhost, Vercel) under Authorized domains.
 2. **Cloudflare R2**: create a bucket and an API token with Object Read & Write. The browser uploads straight to R2
+
    with presigned URLs, so add a CORS rule to the bucket:
-   ```json
-   [{ "AllowedOrigins": ["http://localhost:3000", "https://<your-app>.vercel.app"],
-      "AllowedMethods": ["PUT", "GET", "HEAD"], "AllowedHeaders": ["Content-Type"], "MaxAgeSeconds": 3600 }]
-   ```
-   Optional: connect a public/custom domain and set `R2_PUBLIC_BASE_URL`. Without it, posts can be scheduled at most
-   6 days ahead (presigned links expire after 7 days).
+
+    Optional: connect a public/custom domain and set `R2_PUBLIC_BASE_URL`. Without it, posts can be scheduled at most
+    6 days ahead (presigned links expire after 7 days).
 3. **Google Drive import**: in the Google Cloud project behind Firebase, enable the **Google Picker API** and the
+
    **Google Drive API**. The browser API key must allow the Picker API (or set `NEXT_PUBLIC_GOOGLE_PICKER_API_KEY`).
-   The app asks for the `drive.file` scope only, so users see just the files they pick.
+    The app asks for the `drive.file` scope only, so users see just the files they pick.
 4. **Upload-Post**: Basic plan or higher (the Free plan has no TikTok). Create one profile, connect the 4 accounts
+
    (Instagram must be a Business/Creator account, Facebook a Page) and put the profile name in `UPLOAD_POST_USER`.
 5. **Vercel**: add all env vars. `vercel.json` runs `/api/cron/sync-posts` once a day (Hobby plan limit); the cron
+
    authenticates with `CRON_SECRET`.
 
 ## Posting flow
 
 1. **New post** (`/compose`): pick a video from the computer, Google Drive, or the library. All 4 platforms are selected by default.
 2. The video is always uploaded to R2 first, because Upload-Post needs a URL to fetch and Vercel limits request bodies to 4.5 MB.
+
    Computer uploads go browser → R2 directly; Drive files are streamed server → R2 (up to 4 GB, MP4 only).
 3. **"Save this video to the library"** decides what happens to the file:
    - **On**: the video stays in the library and can be reused.
    - **Off**: the file is temporary. It is deleted once every platform has published, or 7 days after the last
-     activity if some failed (time to retry). Uploads that are never posted are removed after 24 hours.
+   activity if some failed (time to retry). Uploads that are never posted are removed after 24 hours.
 4. `POST /api/posts` sends one Upload-Post request for all selected platforms (post now or scheduled). The post page
+
    polls `/api/posts/[id]/sync` every 10 s while it is in progress; the posts list syncs every 30 s; the daily cron
-   catches the rest and cleans up temporary files. Failed platforms can be retried from the post page.
+    catches the rest and cleans up temporary files. Failed platforms can be retried from the post page.
 
 ## Sign-in and access
 
 - Every page except `/login` and `/pending` needs a session. Signed-out visits redirect to `/login?next=…`.
-- Only emails in Firestore **`config/access` → `admin-emails`** (string array) can sign in. Manage it with
-  `npm run admin-emails -- list | add <email…> | remove <email…>`. Removing an email blocks that person on their next request.
-- Each sign-in creates or updates **`users/{uid}`** (email, displayName, photoURL, provider, createdAt, lastLoginAt, loginCount).
+- Only emails in Firestore `config/access` **→** `admin-emails` (string array) can sign in. Manage it with
+`npm run admin-emails -- list | add <email…> | remove <email…>`. Removing an email blocks that person on their next request.
+- Each sign-in creates or updates `users/{uid}` (email, displayName, photoURL, provider, createdAt, lastLoginAt, loginCount).
 - `proxy.ts` only checks that the session cookie exists (fast redirect). `lib/auth/session.ts` does the real check in the
-  `(app)` layout, and `withUser` (`lib/server/api.ts`) does it for API routes.
+`(app)` layout, and `withUser` (`lib/server/api.ts`) does it for API routes.
 - `firestore.rules` denies all client access; the app reads Firestore only through the Admin SDK on the server.
 
-## Pages
+```
+Pages
+```
 
 | Route | What it shows |
 |---|---|
