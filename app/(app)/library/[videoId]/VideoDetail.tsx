@@ -20,10 +20,11 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import useSWR from "swr";
+import { useSessionUser } from "@/components/auth/SessionProvider";
 import { PostsTable } from "@/components/posts/PostsTable";
 import { useNotify } from "@/components/providers/ToastProvider";
 import { EmptyState, PageHeader, VideoStatusChip } from "@/components/ui";
-import { detailsComplete, VideoDetailsFields } from "@/components/VideoDetailsFields";
+import { detailsComplete, trimDetails, VideoDetailsFields } from "@/components/VideoDetailsFields";
 import { VideoThumb } from "@/components/VideoThumb";
 import { apiFetch, useLibraryVideos, usePosts, useVideo } from "@/lib/client/api";
 import { formatBytes, formatDateTime, formatDuration } from "@/lib/format";
@@ -43,11 +44,11 @@ function Player({ video }: { video: Video }) {
 
 function MetadataForm({ video, allTags, onSaved }: { video: Video; allTags: string[]; onSaved: (v: Video) => void }) {
   const notify = useNotify();
-  const [details, setDetails] = useState<VideoDetails>({ name: video.name, episode: video.episode });
+  const [details, setDetails] = useState<VideoDetails>({ genre: video.genre, name: video.name, episode: video.episode });
   const [tags, setTags] = useState(video.tags);
   const [saving, setSaving] = useState(false);
-  const trimmed = { name: details.name.trim(), episode: details.episode.trim() };
-  const renamed = trimmed.name !== video.name || trimmed.episode !== video.episode;
+  const trimmed = trimDetails(details);
+  const renamed = trimmed.genre !== video.genre || trimmed.name !== video.name || trimmed.episode !== video.episode;
   const dirty = renamed || tags.join() !== video.tags.join();
 
   const save = async () => {
@@ -88,7 +89,7 @@ function MetadataForm({ video, allTags, onSaved }: { video: Video; allTags: stri
         <Button
           disabled={!dirty || saving}
           onClick={() => {
-            setDetails({ name: video.name, episode: video.episode });
+            setDetails({ genre: video.genre, name: video.name, episode: video.episode });
             setTags(video.tags);
           }}
         >
@@ -108,7 +109,8 @@ export function VideoDetail() {
   const notify = useNotify();
   const { data: video, error, mutate } = useVideo(videoId);
   const { data: library } = useLibraryVideos();
-  const { data: posts } = usePosts(videoId);
+  const { data: posts, mutate: mutatePosts } = usePosts(videoId);
+  const { isSuperAdmin } = useSessionUser();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
@@ -168,9 +170,11 @@ export function VideoDetail() {
         actions={
           inLibrary && (
             <>
-              <Button color="error" variant="outlined" startIcon={<DeleteOutlineIcon />} onClick={() => setConfirmDelete(true)}>
-                Xoá
-              </Button>
+              {isSuperAdmin && (
+                <Button color="error" variant="outlined" startIcon={<DeleteOutlineIcon />} onClick={() => setConfirmDelete(true)}>
+                  Xoá
+                </Button>
+              )}
               <Button variant="contained" startIcon={<SendOutlinedIcon />} component={Link} href={`/compose?videoId=${video.id}`} disabled={video.status !== "ready"}>
                 Tạo bài đăng
               </Button>
@@ -214,7 +218,14 @@ export function VideoDetail() {
         Bài đăng dùng video này
       </Typography>
       {posts?.length ? (
-        <PostsTable posts={posts} showVideo={false} />
+        <PostsTable
+          posts={posts}
+          showVideo={false}
+          onDeleted={() => {
+            void mutatePosts();
+            void mutate();
+          }}
+        />
       ) : (
         <EmptyState icon={<SendOutlinedIcon sx={{ fontSize: 40 }} />} title="Chưa đăng lần nào" description="Tạo bài đăng để đăng video này lên các tài khoản đã liên kết." />
       )}

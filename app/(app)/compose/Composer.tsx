@@ -22,7 +22,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { io } from "next/cache";
 import { use, useMemo, useState, type ReactNode } from "react";
 import { useDriveLinkOutcome } from "@/components/DriveButton";
-import { EMPTY_DETAILS } from "@/components/VideoDetailsFields";
+import { EMPTY_DETAILS, trimDetails } from "@/components/VideoDetailsFields";
 import { platformMeta, PlatformIcon } from "@/components/PlatformIcon";
 import { useNotify } from "@/components/providers/ToastProvider";
 import { PageHeader } from "@/components/ui";
@@ -199,8 +199,8 @@ export function Composer() {
               job={job}
               details={details}
               onDetailsChange={setDetails}
-              onUpload={(file) => uploadFile(file, { name: details.name.trim(), episode: details.episode.trim() })}
-              onImportDrive={(picked) => void importDriveFile(picked, { name: details.name.trim(), episode: details.episode.trim() })}
+              onUpload={(file) => uploadFile(file, trimDetails(details))}
+              onImportDrive={(picked) => void importDriveFile(picked, trimDetails(details))}
               onChooseAgain={() => job && dismiss(job.key)}
               libraryVideos={libraryVideos}
               libraryVideoId={libraryVideoId}

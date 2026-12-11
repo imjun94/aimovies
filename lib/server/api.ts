@@ -36,6 +36,11 @@ export async function handleErrors(fn: () => Promise<Response>): Promise<Respons
   }
 }
 
+/** Deleting videos and posts is for super admins only; the UI hides the buttons, this enforces it. */
+export function assertSuperAdmin(user: SessionUser): void {
+  if (!user.isSuperAdmin) throw new ApiError(403, "Chỉ super admin mới được xoá.");
+}
+
 export const errorJson = (status: number, error: string) => NextResponse.json({ error }, { status });
 
 export async function parseJson<T extends z.ZodType>(request: Request, schema: T): Promise<z.infer<T>> {

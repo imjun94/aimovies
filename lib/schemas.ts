@@ -12,8 +12,9 @@ export const ALLOWED_VIDEO_TYPES = ["video/mp4"] as const;
 
 const platform = z.enum(PLATFORMS);
 
-/** Every video belongs to a named series and has an episode; both decide its storage path. */
+/** Every video has a genre, a series name and an episode; together they decide its storage path. */
 export const videoDetailsSchema = z.object({
+  genre: z.string().trim().min(1, { message: "Chọn thể loại" }).max(50, { message: "Thể loại tối đa 50 ký tự" }),
   name: z.string().trim().min(1, { message: "Nhập tên phim" }).max(100, { message: "Tên phim tối đa 100 ký tự" }),
   episode: z.string().trim().min(1, { message: "Nhập tập" }).max(50, { message: "Tập tối đa 50 ký tự" }),
 });
@@ -38,7 +39,6 @@ export type ImportDriveInput = z.infer<typeof importDriveSchema>;
 
 /** Drive archive upload: the file goes straight from the browser to Google Drive, so no R2 size limit. */
 export const archiveUploadSchema = videoDetailsSchema.extend({
-  genre: z.string().trim().min(1, { message: "Chọn thể loại" }).max(50, { message: "Thể loại tối đa 50 ký tự" }),
   description: z.string().trim().max(5000, { message: "Mô tả tối đa 5000 ký tự" }),
   fileName: z.string().min(1).max(255),
   contentType: z.string().regex(/^video\//, { message: "Hãy chọn một file video" }),

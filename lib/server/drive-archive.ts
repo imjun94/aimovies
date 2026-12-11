@@ -14,8 +14,8 @@ import { ARCHIVE_DRIVE, completeDriveLink, driveAccessToken, getDriveLink, isDri
  * Drive archive: one team Google account holds the videos and a Google Sheet that logs them.
  *
  *   GU Team Videos/            (folder the app creates in that account's My Drive)
- *     GU Team Videos log       (the sheet: one row per video, "Video ID" = the Firestore id)
- *     <Name>/<Episode>.mp4
+ *     GU Team Videos log       (the sheet: one row per video, "ID video" = the Firestore id)
+ *     <Genre>/<Name>/<Episode>.mp4
  *
  * The app only has the drive.file scope, so it sees just what it created. The browser sends the
  * file straight to Drive through a resumable upload session the server opens, so no size limit of
@@ -78,8 +78,8 @@ async function createFile(accessToken: string, metadata: { name: string; mimeTyp
   return data.id;
 }
 
-/** The series folder inside the archive folder, created on first use. */
-async function seriesFolder(name: string, parentId: string, accessToken: string): Promise<string> {
+/** A folder by name inside `parentId`, created on first use. */
+async function childFolder(name: string, parentId: string, accessToken: string): Promise<string> {
   const query = `mimeType = '${FOLDER_MIME}' and name = ${q(name)} and ${q(parentId)} in parents and trashed = false`;
   const { data } = await google<{ files: { id: string }[] }>(`${DRIVE_FILES}?q=${encodeURIComponent(query)}&fields=files(id)&pageSize=1`, accessToken);
   return data.files[0]?.id ?? createFile(accessToken, { name, mimeType: FOLDER_MIME, parents: [parentId] });
@@ -183,7 +183,8 @@ function driveFileName(episode: string, uploadedName: string): string {
  */
 export async function createArchiveUpload(user: SessionUser, input: ArchiveUploadInput, origin: string): Promise<{ video: ArchiveVideo; uploadUrl: string }> {
   const { accessToken, workspace } = await archiveSession();
-  const parent = await seriesFolder(input.name, workspace.folderId, accessToken);
+  const genreFolder = await childFolder(input.genre, workspace.folderId, accessToken);
+  const parent = await childFolder(input.name, genreFolder, accessToken);
   const ref = archiveVideosCol().doc();
 
   const res = await fetch(`${DRIVE_UPLOAD}?uploadType=resumable&fields=id`, {

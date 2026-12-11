@@ -5,8 +5,11 @@ export const SESSION_COOKIE = "__session";
 /** Firebase session cookies can last 5 minutes to 14 days. */
 export const SESSION_MAX_AGE_SECONDS = 5 * 24 * 60 * 60;
 
-/** Firestore document holding the sign-in allowlist: { "admin-emails": string[] }. */
-export const ALLOWLIST_DOC = { collection: "config", id: "access", field: "admin-emails" } as const;
+/**
+ * Firestore document holding the sign-in allowlist: { "admin-emails": string[], "super-admin-emails": string[] }.
+ * Super admins can also sign in, and only they can delete videos and posts.
+ */
+export const ALLOWLIST_DOC = { collection: "config", id: "access", field: "admin-emails", superAdminField: "super-admin-emails" } as const;
 
 export const USERS_COLLECTION = "users";
 

@@ -1,5 +1,7 @@
 "use client";
 
+import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlineOutlined";
+import IconButton from "@mui/material/IconButton";
 import Table from "@mui/material/Table";
 import TableBody from "@mui/material/TableBody";
 import TableCell from "@mui/material/TableCell";
@@ -9,11 +11,16 @@ import TableRow from "@mui/material/TableRow";
 import Tooltip from "@mui/material/Tooltip";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { useSessionUser } from "@/components/auth/SessionProvider";
+import { ConfirmDeleteDialog } from "@/components/ConfirmDeleteDialog";
+import { useNotify } from "@/components/providers/ToastProvider";
 import { platformMeta, PlatformIcon } from "@/components/PlatformIcon";
 import { PostStatusChip } from "@/components/ui";
 import { VideoThumb } from "@/components/VideoThumb";
+import { apiFetch } from "@/lib/client/api";
 import { formatDateTime } from "@/lib/format";
-import { targetStatusMeta } from "@/lib/status";
+import { OPEN_POST_STATUSES, targetStatusMeta } from "@/lib/status";
 import type { Platform, Post } from "@/lib/types";
 
 const dotColor: Record<string, string> = {
@@ -22,6 +29,8 @@ const dotColor: Record<string, string> = {
   published: "bg-emerald-500",
   failed: "bg-red-500",
 };
+
+export const DELETE_POST_NOTE = "Bài đăng sẽ bị xoá khỏi lịch sử của app. Những gì đã đăng trên TikTok, Instagram, YouTube và Facebook vẫn giữ nguyên; muốn gỡ thì xoá trực tiếp trên từng nền tảng.";
 
 export function TargetIcons({ post }: { post: Post }) {
   return (
@@ -41,8 +50,11 @@ export function TargetIcons({ post }: { post: Post }) {
   );
 }
 
-export function PostsTable({ posts, showVideo = true }: { posts: Post[]; showVideo?: boolean }) {
+export function PostsTable({ posts, showVideo = true, onDeleted }: { posts: Post[]; showVideo?: boolean; onDeleted?: () => void }) {
   const router = useRouter();
+  const notify = useNotify();
+  const { isSuperAdmin } = useSessionUser();
+  const [deleting, setDeleting] = useState<Post | null>(null);
 
   return (
     <TableContainer className="rounded-2xl border border-slate-200 bg-white">
@@ -55,6 +67,7 @@ export function PostsTable({ posts, showVideo = true }: { posts: Post[]; showVid
             <TableCell>Trạng thái</TableCell>
             <TableCell>Thời gian</TableCell>
             <TableCell>Người đăng</TableCell>
+            {isSuperAdmin && <TableCell />}
           </TableRow>
         </TableHead>
         <TableBody>
@@ -91,11 +104,51 @@ export function PostsTable({ posts, showVideo = true }: { posts: Post[]; showVid
                   )}
                 </TableCell>
                 <TableCell className="whitespace-nowrap text-sm">{post.createdByName}</TableCell>
+                {isSuperAdmin && (
+                  <TableCell align="right" padding="checkbox">
+                    {OPEN_POST_STATUSES.includes(post.status) ? (
+                      <Tooltip title="Bài đang lên lịch hoặc đang đăng nên chưa xoá được">
+                        <span>
+                          <IconButton size="small" disabled aria-label="Xoá bài đăng">
+                            <DeleteOutlineIcon fontSize="small" />
+                          </IconButton>
+                        </span>
+                      </Tooltip>
+                    ) : (
+                      <Tooltip title="Xoá bài đăng">
+                        <IconButton
+                          size="small"
+                          color="error"
+                          aria-label="Xoá bài đăng"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setDeleting(post);
+                          }}
+                        >
+                          <DeleteOutlineIcon fontSize="small" />
+                        </IconButton>
+                      </Tooltip>
+                    )}
+                  </TableCell>
+                )}
               </TableRow>
             );
           })}
         </TableBody>
       </Table>
+      <ConfirmDeleteDialog
+        open={!!deleting}
+        title="Xoá bài đăng này?"
+        onClose={() => setDeleting(null)}
+        onConfirm={async () => {
+          if (!deleting) return;
+          await apiFetch(`/api/posts/${deleting.id}`, { method: "DELETE" });
+          notify("Đã xoá bài đăng");
+          onDeleted?.();
+        }}
+      >
+        {DELETE_POST_NOTE}
+      </ConfirmDeleteDialog>
     </TableContainer>
   );
 }

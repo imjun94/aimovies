@@ -16,7 +16,7 @@ export interface ArchiveUploadJob {
   video: ArchiveVideo | null;
 }
 
-export type ArchiveDetails = VideoDetails & { genre: string; description: string };
+export type ArchiveDetails = VideoDetails & { description: string };
 
 /** Uploads started on the Drive archive page; warns before leaving while one is running. */
 export function useArchiveUploads({ onDone }: { onDone?: (video: ArchiveVideo) => void }) {

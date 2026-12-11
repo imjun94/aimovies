@@ -20,7 +20,7 @@ const STALE_MS = 24 * 60 * 60 * 1000;
  */
 function toVideo(snap: DocumentSnapshot): Video {
   const video = fromSnapshot<Video>(snap);
-  return { ...video, name: video.name ?? video.title, episode: video.episode ?? "" };
+  return { ...video, genre: video.genre ?? "", name: video.name ?? video.title, episode: video.episode ?? "" };
 }
 
 export async function getVideo(id: string): Promise<Video | null> {
@@ -43,6 +43,7 @@ export async function listLibraryVideos(): Promise<Video[]> {
 function newVideoDoc(user: SessionUser, fields: VideoDetails & { id: string; source: Video["source"]; driveFileId: string | null; sizeBytes: number; durationSec: number | null; status: Video["status"]; retention: VideoRetention }) {
   const now = new Date();
   return {
+    genre: fields.genre,
     name: fields.name,
     episode: fields.episode,
     title: formatVideoTitle(fields.name, fields.episode),
@@ -73,6 +74,7 @@ export async function createUpload(user: SessionUser, input: UploadUrlInput): Pr
   await ref.set(
     newVideoDoc(user, {
       id: ref.id,
+      genre: input.genre,
       name: input.name,
       episode: input.episode,
       source: "upload",
@@ -121,6 +123,7 @@ export async function importFromDrive(user: SessionUser, input: ImportDriveInput
   await ref.set(
     newVideoDoc(user, {
       id: ref.id,
+      genre: input.genre,
       name: input.name,
       episode: input.episode,
       source: "drive",
@@ -151,8 +154,8 @@ async function hasOpenPosts(videoId: string): Promise<boolean> {
 }
 
 /**
- * Edits name, episode and tags. A new name or episode moves the file to its new path
- * (videos/<name>/<episode>-<id>.mp4): copy, point the doc at it, then delete the old object.
+ * Edits genre, name, episode and tags. A change to any of the first three moves the file to its
+ * new path (videos/<genre>/<name>/<episode>-<id>.mp4): copy, point the doc at it, then delete the old object.
  */
 export async function updateVideo(id: string, patch: VideoDetails & { tags: string[] }): Promise<Video> {
   const video = await getVideoOrThrow(id);
@@ -168,6 +171,7 @@ export async function updateVideo(id: string, patch: VideoDetails & { tags: stri
     if (video.status === "ready") await copyObject(video.r2Key, r2Key);
   }
   await ref.update({
+    genre: patch.genre,
     name: patch.name,
     episode: patch.episode,
     title: formatVideoTitle(patch.name, patch.episode),

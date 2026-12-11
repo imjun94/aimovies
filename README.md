@@ -46,9 +46,9 @@ npm run dev                                 # http://localhost:3000
 
    Computer uploads go browser → R2 directly; Drive files are streamed server → R2 (MP4 only). The size limit (default 4 GB, at most 5 GB)
    is set in **Settings** and stored in Firestore `config/app`.
-   Every video has a **Name** (series) and an **Episode**, entered before the file is chosen because they decide
-   where it's stored: `videos/<name>/<episode>-<id>.mp4` (slugs without diacritics, e.g. `videos/lang-thang/tap-1-mubNGNOY.mp4`;
-   the id suffix stops two uploads of the same episode from overwriting each other). Renaming a video moves its file.
+   Every video has a **Genre** (Thể loại), a **Name** (series) and an **Episode**; Genre and Name are dropdowns of earlier values with
+   "Thêm mới". They decide where it's stored: `videos/<genre>/<name>/<episode>-<id>.mp4` (slugs without diacritics, e.g. `videos/du-lich/lang-thang/tap-1-mubNGNOY.mp4`;
+   the id suffix stops two uploads of the same episode from overwriting each other). Changing genre, name or episode moves its file.
    The YouTube title and the default caption (all platforms) start as `Name | Episode`; both stay editable.
 3. **"Save this video to the library"** decides what happens to the file:
    - **On**: the video stays in the library and can be reused.
@@ -64,7 +64,7 @@ npm run dev                                 # http://localhost:3000
 `/archive` uploads videos to the team's Google Drive, separate from the R2 library (not used for posting).
 
 1. Choose the video from the computer (any `video/*` file, no app size limit) and enter **Genre** (Thể loại), **Name**, **Episode** and **Description**, in any order. Genre and Name are dropdowns of earlier values with a "Thêm mới" option.
-2. The server opens a resumable Drive upload session in `GU Team Videos/<Name>/` (file named `<Episode>.<ext>`, the
+2. The server opens a resumable Drive upload session in `GU Team Videos/<Genre>/<Name>/` (file named `<Episode>.<ext>`, the
    description as the Drive file description, `appProperties.videoId` = the Firestore id). The browser sends the file to
    Drive in 32 MiB chunks and resumes after network errors.
 3. `POST /api/archive/videos/[id]/complete` finds the file by `appProperties.videoId` and appends a row to the sheet:
@@ -91,6 +91,9 @@ the team members and their online status on the left and the team's single conve
 - Every page except `/login` and `/pending` needs a session. Signed-out visits redirect to `/login?next=…`.
 - Only emails in Firestore `config/access` **→** `admin-emails` (string array) can sign in. Manage it with
 `npm run admin-emails -- list | add <email…> | remove <email…>`. Removing an email blocks that person on their next request.
+- **Super admins** (`config/access` → `super-admin-emails`) can also sign in, and only they see and can use **Xoá** on
+  library videos and posts (the API checks it too). Manage with `npm run admin-emails -- add --super <email…>` /
+  `remove --super <email…>`. Deleting a post removes it from the app only; posts still scheduled or publishing can't be deleted.
 - Each sign-in creates or updates `users/{uid}` (email, displayName, photoURL, provider, createdAt, lastLoginAt, loginCount).
 - `proxy.ts` only checks that the session cookie exists (fast redirect). `lib/auth/session.ts` does the real check in the
 `(app)` layout, and `withUser` (`lib/server/api.ts`) does it for API routes.

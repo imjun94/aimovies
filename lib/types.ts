@@ -17,6 +17,8 @@ export type VideoRetention = "pending" | "library" | "temporary" | "deleted";
 
 export interface Video {
   id: string;
+  /** Genre ("Thể loại"); the top storage folder (videos/<genre>/<name>/). Empty for videos made before it existed. */
+  genre: string;
   /** Series name; the storage folder (videos/<name>/). */
   name: string;
   /** Episode label, e.g. "Tập 1"; the file name in that folder. */

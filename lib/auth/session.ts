@@ -3,7 +3,7 @@ import { io } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { adminAuth } from "@/lib/firebase/admin";
-import { isEmailAllowed } from "./allowlist";
+import { accessFor } from "./allowlist";
 import { SESSION_COOKIE } from "./config";
 
 /** The narrow user shape handed to the client. */
@@ -12,6 +12,8 @@ export interface SessionUser {
   email: string;
   displayName: string;
   photoURL: string | null;
+  /** Can delete videos and posts (config/access "super-admin-emails"). */
+  isSuperAdmin: boolean;
 }
 
 type SessionResult = { status: "ok"; user: SessionUser } | { status: "signed_out" } | { status: "not_allowed"; email: string };
@@ -35,7 +37,8 @@ export async function readSession(): Promise<SessionResult> {
   } catch {
     return { status: "signed_out" };
   }
-  if (!token.email || !(await isEmailAllowed(token.email))) {
+  const access = await accessFor(token.email);
+  if (!token.email || access === "none") {
     return { status: "not_allowed", email: token.email ?? "" };
   }
   return {
@@ -45,6 +48,7 @@ export async function readSession(): Promise<SessionResult> {
       email: token.email,
       displayName: (token.name as string | undefined) ?? token.email,
       photoURL: (token.picture as string | undefined) ?? null,
+      isSuperAdmin: access === "super_admin",
     },
   };
 }

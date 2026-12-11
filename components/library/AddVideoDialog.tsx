@@ -9,7 +9,7 @@ import DialogTitle from "@mui/material/DialogTitle";
 import Typography from "@mui/material/Typography";
 import { useRef, useState } from "react";
 import { DriveButton } from "@/components/DriveButton";
-import { detailsComplete, EMPTY_DETAILS, VideoDetailsFields } from "@/components/VideoDetailsFields";
+import { detailsComplete, EMPTY_DETAILS, trimDetails, VideoDetailsFields } from "@/components/VideoDetailsFields";
 import { useConfig } from "@/lib/client/api";
 import { formatBytes } from "@/lib/format";
 import type { VideoDetails } from "@/lib/schemas";
@@ -23,7 +23,7 @@ export function AddVideoDialog({ open, onClose, onUpload, onPickFromDrive }: { o
   const fileInput = useRef<HTMLInputElement>(null);
   const maxBytes = useConfig().data?.maxUploadBytes;
   const ready = detailsComplete(details);
-  const trimmed = { name: details.name.trim(), episode: details.episode.trim() };
+  const trimmed = trimDetails(details);
 
   const finish = () => {
     setDetails(EMPTY_DETAILS);
@@ -36,7 +36,7 @@ export function AddVideoDialog({ open, onClose, onUpload, onPickFromDrive }: { o
       <DialogContent className="space-y-3 !pt-2">
         <VideoDetailsFields value={details} onChange={setDetails} autoFocus />
         <Typography variant="caption" color="text.secondary" component="p">
-          Lưu tại videos/&lt;tên phim&gt;/&lt;tập&gt;.mp4 · chỉ MP4{maxBytes ? ` · tối đa ${formatBytes(maxBytes)}` : ""}
+          Lưu tại videos/&lt;thể loại&gt;/&lt;tên phim&gt;/&lt;tập&gt;.mp4 · chỉ MP4{maxBytes ? ` · tối đa ${formatBytes(maxBytes)}` : ""}
         </Typography>
         <input
           ref={fileInput}

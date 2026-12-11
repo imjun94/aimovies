@@ -1,6 +1,7 @@
 "use client";
 
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
+import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlineOutlined";
 import OpenInNewIcon from "@mui/icons-material/OpenInNew";
 import ReplayIcon from "@mui/icons-material/Replay";
 import SyncIcon from "@mui/icons-material/Sync";
@@ -12,9 +13,12 @@ import LinearProgress from "@mui/material/LinearProgress";
 import Skeleton from "@mui/material/Skeleton";
 import Typography from "@mui/material/Typography";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useSessionUser } from "@/components/auth/SessionProvider";
+import { ConfirmDeleteDialog } from "@/components/ConfirmDeleteDialog";
 import { platformMeta, PlatformIcon } from "@/components/PlatformIcon";
+import { DELETE_POST_NOTE } from "@/components/posts/PostsTable";
 import { useNotify } from "@/components/providers/ToastProvider";
 import { EmptyState, PageHeader, PostStatusChip, TargetStatusChip } from "@/components/ui";
 import { VideoThumb } from "@/components/VideoThumb";
@@ -54,6 +58,9 @@ export function PostDetail() {
   const notify = useNotify();
   const { data, error, mutate } = usePostDetail(postId);
   const [busy, setBusy] = useState<"sync" | "retry" | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const router = useRouter();
+  const { isSuperAdmin } = useSessionUser();
   const open = !!data && OPEN_POST_STATUSES.includes(data.post.status);
 
   const sync = useCallback(async () => {
@@ -143,9 +150,26 @@ export function PostDetail() {
                 Thử lại {failed.length} nền tảng thất bại
               </Button>
             )}
+            {isSuperAdmin && (
+              <Button color="error" variant="outlined" startIcon={<DeleteOutlineIcon />} onClick={() => setConfirmDelete(true)} disabled={open || busy !== null}>
+                Xoá
+              </Button>
+            )}
           </>
         }
       />
+      <ConfirmDeleteDialog
+        open={confirmDelete}
+        title="Xoá bài đăng này?"
+        onClose={() => setConfirmDelete(false)}
+        onConfirm={async () => {
+          await apiFetch(`/api/posts/${post.id}`, { method: "DELETE" });
+          notify("Đã xoá bài đăng");
+          router.replace("/posts");
+        }}
+      >
+        {DELETE_POST_NOTE}
+      </ConfirmDeleteDialog>
 
       {post.status === "submitting" && (
         <Alert severity="info" className="!mb-4" icon={false}>

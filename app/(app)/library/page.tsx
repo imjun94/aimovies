@@ -53,7 +53,7 @@ export default function LibraryPage() {
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return (videos ?? [])
-      .filter((v) => !q || v.title.toLowerCase().includes(q) || v.tags.some((t) => t.includes(q)))
+      .filter((v) => !q || v.title.toLowerCase().includes(q) || v.genre.toLowerCase().includes(q) || v.tags.some((t) => t.includes(q)))
       .filter((v) => !tag || v.tags.includes(tag))
       .filter((v) => status === "all" || v.status === status)
       .sort((a, b) =>
@@ -163,7 +163,7 @@ export default function LibraryPage() {
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {filtered.map((v) => (
-            <VideoCard key={v.id} video={v} />
+            <VideoCard key={v.id} video={v} onDeleted={() => void mutate()} />
           ))}
         </div>
       )}

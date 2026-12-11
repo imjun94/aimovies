@@ -153,7 +153,7 @@ export default function PostsPage() {
       ) : isLoading ? (
         <Skeleton variant="rounded" height={300} />
       ) : filtered.length ? (
-        <PostsTable posts={filtered} />
+        <PostsTable posts={filtered} onDeleted={() => void mutate()} />
       ) : (
         <EmptyState icon={<HistoryIcon sx={{ fontSize: 44 }} />} title="Không có bài đăng nào" description="Đổi bộ lọc, hoặc tạo bài đăng mới từ thư viện." />
       )}

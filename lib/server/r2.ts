@@ -26,12 +26,12 @@ function s3(): S3Client {
 const bucket = () => requireEnv("R2_BUCKET");
 
 /**
- * videos/<name>/<episode>-<id>.mp4, e.g. videos/lang-thang/tap-1-mubNGNOY.mp4: grouped in a folder per
- * series, named by episode. The id suffix keeps two uploads of the same episode (a re-upload, or a
+ * videos/<genre>/<name>/<episode>-<id>.mp4, e.g. videos/du-lich/lang-thang/tap-1-mubNGNOY.mp4: a folder
+ * per genre, then per series, named by episode. The id suffix keeps two uploads of the same episode (a re-upload, or a
  * temporary composer upload) from overwriting each other.
  */
-export const videoObjectKey = (video: { id: string; name: string; episode: string }) =>
-  `videos/${storageSlug(video.name)}/${storageSlug(video.episode)}-${video.id.slice(0, 8)}.mp4`;
+export const videoObjectKey = (video: { id: string; genre: string; name: string; episode: string }) =>
+  `videos/${storageSlug(video.genre)}/${storageSlug(video.name)}/${storageSlug(video.episode)}-${video.id.slice(0, 8)}.mp4`;
 
 /** Browser uploads straight to R2 with this URL (architecture §6.2). */
 export function presignUpload(key: string, contentType: string): Promise<string> {

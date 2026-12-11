@@ -1,10 +1,13 @@
 #!/usr/bin/env node
 /**
- * Manage the sign-in allowlist: Firestore config/access → "admin-emails" (string array).
+ * Manage the sign-in allowlist: Firestore config/access → "admin-emails" (string array), and the
+ * super admins (who can also sign in, and delete videos and posts) → "super-admin-emails".
  *
  *   npm run admin-emails -- list
  *   npm run admin-emails -- add someone@example.com [more@example.com ...]
  *   npm run admin-emails -- remove someone@example.com
+ *   npm run admin-emails -- add --super someone@example.com      (super admin)
+ *   npm run admin-emails -- remove --super someone@example.com
  *
  * Reads Firebase Admin credentials from .env.local (same variables as the app).
  */
@@ -14,14 +17,17 @@ import { FieldValue, getFirestore } from "firebase-admin/firestore";
 // Keep in sync with ALLOWLIST_DOC in lib/auth/config.ts.
 const COLLECTION = "config";
 const DOC_ID = "access";
-const FIELD = "admin-emails";
+const MEMBER_FIELD = "admin-emails";
+const SUPER_FIELD = "super-admin-emails";
 
 const [command, ...args] = process.argv.slice(2);
-const emails = args.map((e) => e.trim().toLowerCase()).filter(Boolean);
+const superAdmin = args.includes("--super");
+const FIELD = superAdmin ? SUPER_FIELD : MEMBER_FIELD;
+const emails = args.filter((a) => a !== "--super").map((e) => e.trim().toLowerCase()).filter(Boolean);
 
 function usage(message) {
   if (message) console.error(`Error: ${message}\n`);
-  console.error("Usage: npm run admin-emails -- <list | add <email...> | remove <email...>>");
+  console.error("Usage: npm run admin-emails -- <list | add [--super] <email...> | remove [--super] <email...>>");
   process.exit(1);
 }
 
@@ -49,6 +55,9 @@ if (command === "add") {
   await ref.set({ [FIELD]: FieldValue.arrayRemove(...emails) }, { merge: true });
 }
 
-const current = (await ref.get()).get(FIELD) ?? [];
-console.log(`${COLLECTION}/${DOC_ID}.${FIELD} (${current.length}):`);
-for (const e of current) console.log(`  - ${e}`);
+const snap = await ref.get();
+for (const field of [MEMBER_FIELD, SUPER_FIELD]) {
+  const current = snap.get(field) ?? [];
+  console.log(`${COLLECTION}/${DOC_ID}.${field} (${current.length}):`);
+  for (const e of current) console.log(`  - ${e}`);
+}

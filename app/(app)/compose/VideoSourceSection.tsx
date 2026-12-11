@@ -97,7 +97,7 @@ export function VideoSourceSection(props: Props) {
           <div className="truncate text-sm font-medium">{waiting.file.name}</div>
           <div className="text-xs text-slate-500">
             {waiting.source === "computer" ? `${formatBytes(waiting.file.size)} · ` : ""}
-            {ready ? "Sẵn sàng tải lên" : "Nhập tên phim và tập để bắt đầu tải lên"}
+            {ready ? "Sẵn sàng tải lên" : "Nhập thể loại, tên phim và tập để bắt đầu tải lên"}
           </div>
         </div>
         <Button size="small" onClick={() => setChosen(null)}>
@@ -127,7 +127,7 @@ export function VideoSourceSection(props: Props) {
       {source !== "library" && <VideoDetailsFields value={props.details} onChange={props.onDetailsChange} disabled={locked} />}
       {source !== "library" && !locked && (
         <Typography variant="caption" color="text.secondary" component="p" className="!-mt-2">
-          Tên phim và tập quyết định nơi lưu video. Bạn có thể chọn file trước rồi điền sau.
+          Thể loại, tên phim và tập quyết định nơi lưu video (videos/&lt;thể loại&gt;/&lt;tên phim&gt;/). Bạn có thể chọn file trước rồi điền sau.
         </Typography>
       )}
 

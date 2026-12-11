@@ -70,6 +70,24 @@ export async function getPostDetail(id: string): Promise<PostDetail> {
   return { post, video, canRetry: !!video && video.status === "ready" && !video.fileDeleted };
 }
 
+/**
+ * Removes a post from the app's history (super admins). Posts still publishing or scheduled are
+ * kept: Upload-Post would publish them anyway. Keeps the video's post count right, and drops a
+ * removed video's doc once no post refers to it any more.
+ */
+export async function deletePost(id: string): Promise<void> {
+  const post = await getPost(id);
+  if (OPEN_POST_STATUSES.includes(post.status)) throw new ApiError(409, "Bài đăng đang lên lịch hoặc đang đăng nên chưa xoá được. Hãy đợi hoàn tất.");
+  await postsCol().doc(id).delete();
+
+  const videoRef = videosCol().doc(post.videoId);
+  const video = await videoRef.get();
+  if (!video.exists) return;
+  const remaining = (await postsCol().where("videoId", "==", post.videoId).count().get()).data().count;
+  if (remaining === 0 && video.get("retention") === "deleted") await videoRef.delete();
+  else await videoRef.update({ postCount: remaining, updatedAt: new Date() });
+}
+
 export async function listPosts(filter: { videoId?: string } = {}): Promise<Post[]> {
   const query = filter.videoId ? postsCol().where("videoId", "==", filter.videoId) : postsCol().orderBy("createdAt", "desc").limit(200);
   const snap = await query.get();

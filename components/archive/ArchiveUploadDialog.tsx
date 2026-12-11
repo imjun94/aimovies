@@ -9,18 +9,16 @@ import DialogContent from "@mui/material/DialogContent";
 import DialogTitle from "@mui/material/DialogTitle";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
-import { useMemo, useRef, useState } from "react";
-import { CreatableSelect } from "@/components/CreatableSelect";
-import { detailsComplete, EMPTY_DETAILS, VideoDetailsFields } from "@/components/VideoDetailsFields";
+import { useRef, useState } from "react";
+import { detailsComplete, EMPTY_DETAILS, trimDetails, VideoDetailsFields } from "@/components/VideoDetailsFields";
 import { useNotify } from "@/components/providers/ToastProvider";
-import { useArchiveVideos } from "@/lib/client/api";
 import type { ArchiveDetails } from "@/lib/client/archive-upload";
 import { formatBytes } from "@/lib/format";
 
-const EMPTY: ArchiveDetails = { ...EMPTY_DETAILS, genre: "", description: "" };
+const EMPTY: ArchiveDetails = { ...EMPTY_DETAILS, description: "" };
 
 /**
- * One video for the Drive archive: the file from the computer plus name, episode and description
+ * One video for the Drive archive: the file from the computer plus genre, name, episode and description
  * (they go into Drive and the log sheet), in any order. The upload runs on the page, so the
  * dialog closes as soon as it starts.
  */
@@ -30,15 +28,7 @@ export function ArchiveUploadDialog({ open, onClose, onUpload }: { open: boolean
   const [file, setFile] = useState<File | null>(null);
   const [dragOver, setDragOver] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
-  const { data: archived } = useArchiveVideos();
-  const genres = useMemo(() => [...new Set((archived ?? []).map((v) => v.genre).filter(Boolean))].sort((a, b) => a.localeCompare(b)), [archived]);
-  const ready = !!file && !!details.genre.trim() && detailsComplete(details) && details.description.length <= 5000;
-
-  /** Picking a series that's already in the archive fills in its genre if none is chosen yet. */
-  const changeDetails = (next: { name: string; episode: string }) => {
-    const genre = details.genre || archived?.find((v) => v.name === next.name && v.genre)?.genre || "";
-    setDetails({ ...details, ...next, genre });
-  };
+  const ready = !!file && detailsComplete(details) && details.description.length <= 5000;
 
   const choose = (files: FileList | null) => {
     const picked = files?.[0];
@@ -49,7 +39,7 @@ export function ArchiveUploadDialog({ open, onClose, onUpload }: { open: boolean
 
   const upload = () => {
     if (!file) return;
-    onUpload(file, { genre: details.genre.trim(), name: details.name.trim(), episode: details.episode.trim(), description: details.description.trim() });
+    onUpload(file, { ...trimDetails(details), description: details.description.trim() });
     setFile(null);
     setDetails(EMPTY);
     onClose();
@@ -95,8 +85,7 @@ export function ArchiveUploadDialog({ open, onClose, onUpload }: { open: boolean
             <p className="mt-1 text-sm text-slate-500">Mọi định dạng video · không giới hạn dung lượng</p>
           </div>
         )}
-        <CreatableSelect label="Thể loại" required placeholder="VD: Du lịch" options={genres} value={details.genre} onChange={(genre) => setDetails({ ...details, genre })} maxLength={50} />
-        <VideoDetailsFields value={details} onChange={changeDetails} />
+        <VideoDetailsFields value={details} onChange={(d) => setDetails({ ...details, ...d })} />
         <TextField
           label="Mô tả"
           placeholder="Nội dung chính của tập phim"
@@ -109,7 +98,7 @@ export function ArchiveUploadDialog({ open, onClose, onUpload }: { open: boolean
           slotProps={{ htmlInput: { maxLength: 5000 } }}
         />
         <Typography variant="caption" color="text.secondary" component="p">
-          Lưu thành GU Team Videos/&lt;tên phim&gt;/&lt;tập&gt; trong Google Drive của team, và ghi thành một dòng trong sheet.
+          Lưu thành GU Team Videos/&lt;thể loại&gt;/&lt;tên phim&gt;/&lt;tập&gt; trong Google Drive của team, và ghi thành một dòng trong sheet.
         </Typography>
         <input
           ref={fileInput}

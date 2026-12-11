@@ -1,17 +1,29 @@
 "use client";
 
+import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlineOutlined";
 import SendOutlinedIcon from "@mui/icons-material/SendOutlined";
 import Button from "@mui/material/Button";
 import Card from "@mui/material/Card";
 import CardActionArea from "@mui/material/CardActionArea";
 import Chip from "@mui/material/Chip";
+import IconButton from "@mui/material/IconButton";
+import Tooltip from "@mui/material/Tooltip";
 import Link from "next/link";
+import { useState } from "react";
+import { useSessionUser } from "@/components/auth/SessionProvider";
+import { ConfirmDeleteDialog } from "@/components/ConfirmDeleteDialog";
+import { useNotify } from "@/components/providers/ToastProvider";
 import { VideoStatusChip } from "@/components/ui";
 import { VideoThumb } from "@/components/VideoThumb";
+import { apiFetch } from "@/lib/client/api";
 import { formatBytes, formatDate } from "@/lib/format";
 import type { Video } from "@/lib/types";
 
-export function VideoCard({ video }: { video: Video }) {
+export function VideoCard({ video, onDeleted }: { video: Video; onDeleted: () => void }) {
+  const { isSuperAdmin } = useSessionUser();
+  const notify = useNotify();
+  const [confirming, setConfirming] = useState(false);
+
   return (
     <Card className="group flex flex-col transition-shadow hover:shadow-lg">
       <CardActionArea component={Link} href={`/library/${video.id}`}>
@@ -42,13 +54,34 @@ export function VideoCard({ video }: { video: Video }) {
           <span className="text-xs text-slate-500">
             {video.postCount > 0 ? `Đã đăng ${video.postCount} lần · gần nhất ${formatDate(video.lastPostedAt)}` : "Chưa đăng lần nào"}
           </span>
-          {video.status === "ready" && (
-            <Button size="small" component={Link} href={`/compose?videoId=${video.id}`} startIcon={<SendOutlinedIcon sx={{ fontSize: 16 }} />}>
-              Đăng
-            </Button>
-          )}
+          <div className="flex shrink-0 items-center">
+            {isSuperAdmin && (
+              <Tooltip title="Xoá video">
+                <IconButton size="small" color="error" onClick={() => setConfirming(true)} aria-label="Xoá video">
+                  <DeleteOutlineIcon sx={{ fontSize: 18 }} />
+                </IconButton>
+              </Tooltip>
+            )}
+            {video.status === "ready" && (
+              <Button size="small" component={Link} href={`/compose?videoId=${video.id}`} startIcon={<SendOutlinedIcon sx={{ fontSize: 16 }} />}>
+                Đăng
+              </Button>
+            )}
+          </div>
         </div>
       </div>
+      <ConfirmDeleteDialog
+        open={confirming}
+        title="Xoá video này?"
+        onClose={() => setConfirming(false)}
+        onConfirm={async () => {
+          await apiFetch(`/api/videos/${video.id}`, { method: "DELETE" });
+          notify(`Đã xoá “${video.title}”`);
+          onDeleted();
+        }}
+      >
+        “{video.title}” sẽ bị xoá khỏi thư viện và file trên Cloudflare R2 bị xoá vĩnh viễn. Các bài đã đăng vẫn còn trên từng nền tảng.
+      </ConfirmDeleteDialog>
     </Card>
   );
 }
