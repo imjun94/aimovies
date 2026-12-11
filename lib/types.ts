@@ -17,6 +17,11 @@ export type VideoRetention = "pending" | "library" | "temporary" | "deleted";
 
 export interface Video {
   id: string;
+  /** Series name; the storage folder (videos/<name>/). */
+  name: string;
+  /** Episode label, e.g. "Tập 1"; the file name in that folder. */
+  episode: string;
+  /** "Name | Episode", kept in sync on every write (search, post history, default post title). */
   title: string;
   tags: string[];
   source: VideoSource;

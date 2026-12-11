@@ -14,8 +14,9 @@ import Skeleton from "@mui/material/Skeleton";
 import TextField from "@mui/material/TextField";
 import ToggleButton from "@mui/material/ToggleButton";
 import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
-import { useMemo, useRef, useState } from "react";
-import { DriveButton, useDriveLinkOutcome } from "@/components/DriveButton";
+import { useMemo, useState } from "react";
+import { useDriveLinkOutcome } from "@/components/DriveButton";
+import { AddVideoDialog } from "@/components/library/AddVideoDialog";
 import { IngestJobRow } from "@/components/library/IngestJobRow";
 import { VideoCard } from "@/components/library/VideoCard";
 import { useNotify } from "@/components/providers/ToastProvider";
@@ -32,13 +33,13 @@ export default function LibraryPage() {
   useDriveLinkOutcome();
   const { data: videos, error, isLoading, mutate } = useLibraryVideos();
   const { data: posts } = usePosts();
-  const fileInput = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
   const [tag, setTag] = useState<string | null>(null);
   const [status, setStatus] = useState<StatusFilter>("all");
   const [sort, setSort] = useState<Sort>("newest");
 
-  const { jobs, uploadFiles, importFromDrive, dismiss } = useIngestJobs({
+  const [adding, setAdding] = useState(false);
+  const { jobs, uploadFile, importFromDrive, dismiss } = useIngestJobs({
     saveToLibrary: true,
     onReady: (video) => {
       notify(`“${video.title}” is in the library`);
@@ -71,24 +72,14 @@ export default function LibraryPage() {
         subtitle="Videos saved in Cloudflare R2, ready to post again any time."
         actions={
           <>
-            <DriveButton label="Import from Drive" onPick={importFromDrive} returnTo="/library" />
-            <Button variant="contained" startIcon={<CloudUploadOutlinedIcon />} onClick={() => fileInput.current?.click()}>
-              Upload
+            <Button variant="contained" startIcon={<CloudUploadOutlinedIcon />} onClick={() => setAdding(true)}>
+              Add video
             </Button>
-            <input
-              ref={fileInput}
-              type="file"
-              accept="video/mp4"
-              multiple
-              hidden
-              onChange={(e) => {
-                uploadFiles(Array.from(e.target.files ?? []));
-                e.target.value = "";
-              }}
-            />
           </>
         }
       />
+
+      <AddVideoDialog open={adding} onClose={() => setAdding(false)} onUpload={uploadFile} onPickFromDrive={(d) => void importFromDrive(d)} />
 
       {jobs.length > 0 && (
         <div className="mb-6 grid gap-2 md:grid-cols-2">
@@ -148,8 +139,8 @@ export default function LibraryPage() {
           title="No videos yet"
           description="Upload MP4 files from your computer or import them from Google Drive. Videos you post with “Save to library” also appear here."
           action={
-            <Button variant="contained" startIcon={<CloudUploadOutlinedIcon />} onClick={() => fileInput.current?.click()}>
-              Upload a video
+            <Button variant="contained" startIcon={<CloudUploadOutlinedIcon />} onClick={() => setAdding(true)}>
+              Add a video
             </Button>
           }
         />

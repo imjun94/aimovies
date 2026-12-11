@@ -23,9 +23,11 @@ import useSWR from "swr";
 import { PostsTable } from "@/components/posts/PostsTable";
 import { useNotify } from "@/components/providers/ToastProvider";
 import { EmptyState, PageHeader, VideoStatusChip } from "@/components/ui";
+import { detailsComplete, VideoDetailsFields } from "@/components/VideoDetailsFields";
 import { VideoThumb } from "@/components/VideoThumb";
 import { apiFetch, useLibraryVideos, usePosts, useVideo } from "@/lib/client/api";
 import { formatBytes, formatDateTime, formatDuration } from "@/lib/format";
+import type { VideoDetails } from "@/lib/schemas";
 import type { Video } from "@/lib/types";
 
 function Player({ video }: { video: Video }) {
@@ -41,15 +43,17 @@ function Player({ video }: { video: Video }) {
 
 function MetadataForm({ video, allTags, onSaved }: { video: Video; allTags: string[]; onSaved: (v: Video) => void }) {
   const notify = useNotify();
-  const [title, setTitle] = useState(video.title);
+  const [details, setDetails] = useState<VideoDetails>({ name: video.name, episode: video.episode });
   const [tags, setTags] = useState(video.tags);
   const [saving, setSaving] = useState(false);
-  const dirty = title !== video.title || tags.join() !== video.tags.join();
+  const trimmed = { name: details.name.trim(), episode: details.episode.trim() };
+  const renamed = trimmed.name !== video.name || trimmed.episode !== video.episode;
+  const dirty = renamed || tags.join() !== video.tags.join();
 
   const save = async () => {
     setSaving(true);
     try {
-      onSaved(await apiFetch<Video>(`/api/videos/${video.id}`, { method: "PATCH", body: { title: title.trim(), tags } }));
+      onSaved(await apiFetch<Video>(`/api/videos/${video.id}`, { method: "PATCH", body: { ...trimmed, tags } }));
       notify("Video updated");
     } catch (err) {
       notify(err instanceof Error ? err.message : "Couldn't save", "error");
@@ -60,7 +64,12 @@ function MetadataForm({ video, allTags, onSaved }: { video: Video; allTags: stri
 
   return (
     <div className="space-y-4">
-      <TextField label="Title" fullWidth value={title} onChange={(e) => setTitle(e.target.value)} />
+      <VideoDetailsFields value={details} onChange={setDetails} />
+      {renamed && !video.fileDeleted && (
+        <Typography variant="caption" color="text.secondary" component="p">
+          Saving moves the file to its new folder and name in storage. Posts already published aren&apos;t affected.
+        </Typography>
+      )}
       <Autocomplete
         multiple
         freeSolo
@@ -79,13 +88,13 @@ function MetadataForm({ video, allTags, onSaved }: { video: Video; allTags: stri
         <Button
           disabled={!dirty || saving}
           onClick={() => {
-            setTitle(video.title);
+            setDetails({ name: video.name, episode: video.episode });
             setTags(video.tags);
           }}
         >
           Reset
         </Button>
-        <Button variant="contained" disabled={!dirty || !title.trim() || saving} onClick={save}>
+        <Button variant="contained" disabled={!dirty || !detailsComplete(details) || saving} onClick={save}>
           Save
         </Button>
       </div>

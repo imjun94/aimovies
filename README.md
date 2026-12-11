@@ -43,6 +43,10 @@ npm run dev                                 # http://localhost:3000
 
    Computer uploads go browser → R2 directly; Drive files are streamed server → R2 (MP4 only). The size limit (default 4 GB, at most 5 GB)
    is set in **Settings** and stored in Firestore `config/app`.
+   Every video has a **Name** (series) and an **Episode**, entered before the file is chosen because they decide
+   where it's stored: `videos/<name>/<episode>-<id>.mp4` (slugs without diacritics, e.g. `videos/lang-thang/tap-1-mubNGNOY.mp4`;
+   the id suffix stops two uploads of the same episode from overwriting each other). Renaming a video moves its file.
+   The YouTube title and the default caption (all platforms) start as `Name | Episode`; both stay editable.
 3. **"Save this video to the library"** decides what happens to the file:
    - **On**: the video stays in the library and can be reused.
    - **Off**: the file is temporary. It is deleted once every platform has published, or 7 days after the last

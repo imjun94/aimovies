@@ -22,13 +22,15 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { io } from "next/cache";
 import { use, useMemo, useState, type ReactNode } from "react";
 import { useDriveLinkOutcome } from "@/components/DriveButton";
+import { EMPTY_DETAILS } from "@/components/VideoDetailsFields";
 import { platformMeta, PlatformIcon } from "@/components/PlatformIcon";
 import { useNotify } from "@/components/providers/ToastProvider";
 import { PageHeader } from "@/components/ui";
 import { VideoThumb, type ThumbVideo } from "@/components/VideoThumb";
 import { apiFetch, useConfig, useLibraryVideos, usePosts } from "@/lib/client/api";
 import { useIngestJobs } from "@/lib/client/ingest";
-import type { CreatePostInput } from "@/lib/schemas";
+import { formatVideoTitle } from "@/lib/format";
+import type { CreatePostInput, VideoDetails } from "@/lib/schemas";
 import { PLATFORMS, type Platform, type Post, type TikTokPrivacy, type YouTubePrivacy } from "@/lib/types";
 import { VideoSourceSection, type VideoSource } from "./VideoSourceSection";
 
@@ -94,13 +96,16 @@ export function Composer() {
   const [libraryVideoId, setLibraryVideoId] = useState<string | null>(initialLibraryVideo);
   const [saveToLibrary, setSaveToLibrary] = useState(true);
   // Composer uploads stay "pending" until the post decides whether they're kept (saveToLibrary).
-  const { jobs, uploadFiles, importFromDrive } = useIngestJobs({ saveToLibrary: false, onError: (m) => notify(m, "error") });
+  const { jobs, uploadFile, importFromDrive, dismiss } = useIngestJobs({ saveToLibrary: false, onError: (m) => notify(m, "error") });
+  const [details, setDetails] = useState<VideoDetails>(EMPTY_DETAILS);
   // Every platform is selected by default.
   const [platforms, setPlatforms] = useState<Platform[]>([...PLATFORMS]);
-  const [caption, setCaption] = useState("");
+  // null = start from "Name | Episode" of the chosen video; a string once edited.
+  const [captionDraft, setCaptionDraft] = useState<string | null>(null);
   const [custom, setCustom] = useState<Partial<Record<Platform, string>>>({});
   const [captionTab, setCaptionTab] = useState<"default" | Platform>("default");
-  const [ytTitle, setYtTitle] = useState("");
+  // null = follow the default "Name | Episode" of the chosen video; a string once edited.
+  const [ytTitleDraft, setYtTitleDraft] = useState<string | null>(null);
   const [ytDescription, setYtDescription] = useState("");
   const [ytPrivacy, setYtPrivacy] = useState<YouTubePrivacy>("public");
   const [ttPrivacy, setTtPrivacy] = useState<TikTokPrivacy | "default">("default");
@@ -115,6 +120,9 @@ export function Composer() {
   const selectedVideo = source === "library" ? (libraryVideos?.find((v) => v.id === libraryVideoId && v.status === "ready") ?? null) : (job?.video ?? null);
   const previewVideo: ThumbVideo | null =
     selectedVideo ?? (job?.phase === "transferring" ? { id: job.key, status: job.source === "drive" ? "importing" : "uploading", source: job.source, durationSec: null } : null);
+  const defaultTitle = selectedVideo ? formatVideoTitle(selectedVideo.name, selectedVideo.episode) : details.name.trim() ? formatVideoTitle(details.name.trim(), details.episode.trim()) : "";
+  const ytTitle = ytTitleDraft ?? defaultTitle.slice(0, 100);
+  const caption = captionDraft ?? defaultTitle;
   const activePreview = previewPlatform && platforms.includes(previewPlatform) ? previewPlatform : platforms[0];
   const effectiveCaption = (p: Platform | undefined) => (p && custom[p] !== undefined ? custom[p]! : caption);
 
@@ -189,8 +197,11 @@ export function Composer() {
               saveToLibrary={saveToLibrary}
               onSaveToLibraryChange={setSaveToLibrary}
               job={job}
-              onUpload={(file) => uploadFiles([file])}
-              onPickFromDrive={importFromDrive}
+              details={details}
+              onDetailsChange={setDetails}
+              onUpload={(file) => uploadFile(file, { name: details.name.trim(), episode: details.episode.trim() })}
+              onPickFromDrive={() => importFromDrive({ name: details.name.trim(), episode: details.episode.trim() })}
+              onChooseAgain={() => job && dismiss(job.key)}
               libraryVideos={libraryVideos}
               libraryVideoId={libraryVideoId}
               onLibraryVideoChange={setLibraryVideoId}
@@ -280,7 +291,7 @@ export function Composer() {
               placeholder="Write a caption. Add #hashtags and emoji 🍜"
               value={captionValue}
               disabled={tabUsesDefault}
-              onChange={(e) => (tab === "default" ? setCaption(e.target.value) : setCustom((c) => ({ ...c, [tab]: e.target.value })))}
+              onChange={(e) => (tab === "default" ? setCaptionDraft(e.target.value) : setCustom((c) => ({ ...c, [tab]: e.target.value })))}
               helperText={
                 tabUsesDefault
                   ? "Uses the default caption. Platforms flag duplicate content, so a tailored caption is recommended."
@@ -298,7 +309,7 @@ export function Composer() {
                     <div className="flex items-center gap-2 text-sm font-semibold">
                       <PlatformIcon platform="youtube" fontSize="small" /> YouTube
                     </div>
-                    <TextField label="Title" required fullWidth value={ytTitle} onChange={(e) => setYtTitle(e.target.value)} slotProps={{ htmlInput: { maxLength: 100 } }} helperText={`${ytTitle.length} / 100`} />
+                    <TextField label="Title" required fullWidth value={ytTitle} onChange={(e) => setYtTitleDraft(e.target.value)} slotProps={{ htmlInput: { maxLength: 100 } }} helperText={`${ytTitle.length} / 100${ytTitleDraft === null && ytTitle ? " · default: Name | Episode" : ""}`} />
                     <TextField label="Description" fullWidth multiline minRows={2} value={ytDescription} onChange={(e) => setYtDescription(e.target.value)} />
                     <TextField select label="Privacy" value={ytPrivacy} onChange={(e) => setYtPrivacy(e.target.value as YouTubePrivacy)} className="w-48">
                       <MenuItem value="public">Public</MenuItem>

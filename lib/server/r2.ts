@@ -1,8 +1,9 @@
 import "server-only";
-import { DeleteObjectCommand, GetObjectCommand, HeadObjectCommand, PutObjectCommand, S3Client, S3ServiceException } from "@aws-sdk/client-s3";
+import { CopyObjectCommand, DeleteObjectCommand, GetObjectCommand, HeadObjectCommand, PutObjectCommand, S3Client, S3ServiceException } from "@aws-sdk/client-s3";
 import { Upload } from "@aws-sdk/lib-storage";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import type { Readable } from "node:stream";
+import { storageSlug } from "@/lib/format";
 import { optionalEnv, requireEnv } from "./env";
 
 /** SigV4 presigned URLs can't live longer than 7 days. */
@@ -24,7 +25,13 @@ function s3(): S3Client {
 
 const bucket = () => requireEnv("R2_BUCKET");
 
-export const videoObjectKey = (videoId: string) => `videos/${videoId}/original.mp4`;
+/**
+ * videos/<name>/<episode>-<id>.mp4, e.g. videos/lang-thang/tap-1-mubNGNOY.mp4: grouped in a folder per
+ * series, named by episode. The id suffix keeps two uploads of the same episode (a re-upload, or a
+ * temporary composer upload) from overwriting each other.
+ */
+export const videoObjectKey = (video: { id: string; name: string; episode: string }) =>
+  `videos/${storageSlug(video.name)}/${storageSlug(video.episode)}-${video.id.slice(0, 8)}.mp4`;
 
 /** Browser uploads straight to R2 with this URL (architecture §6.2). */
 export function presignUpload(key: string, contentType: string): Promise<string> {
@@ -66,4 +73,9 @@ export async function uploadStream(key: string, body: Readable, contentType: str
     partSize: 16 * 1024 * 1024,
     queueSize: 4,
   }).done();
+}
+
+/** Server-side copy inside the bucket (no download). Single-request copy covers objects up to 5 GiB. */
+export async function copyObject(fromKey: string, toKey: string): Promise<void> {
+  await s3().send(new CopyObjectCommand({ Bucket: bucket(), Key: toKey, CopySource: `${bucket()}/${fromKey.split("/").map(encodeURIComponent).join("/")}` }));
 }

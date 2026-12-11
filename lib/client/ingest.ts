@@ -1,8 +1,8 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import { formatBytes } from "@/lib/format";
-import { ALLOWED_VIDEO_TYPES, DEFAULT_MAX_UPLOAD_BYTES, type ImportDriveInput, type UploadUrlInput } from "@/lib/schemas";
+import { formatBytes, formatVideoTitle } from "@/lib/format";
+import { ALLOWED_VIDEO_TYPES, DEFAULT_MAX_UPLOAD_BYTES, type ImportDriveInput, type UploadUrlInput, type VideoDetails } from "@/lib/schemas";
 import type { Video } from "@/lib/types";
 import { apiFetch, useConfig } from "./api";
 import { pickDriveVideo, type PickedDriveFile } from "./drive-picker";
@@ -46,11 +46,12 @@ export function validateVideoFile(file: File, maxBytes: number): string | null {
 }
 
 /** Browser → R2 upload (architecture §6.2): create doc + presigned URL, PUT the file, confirm. */
-export async function uploadVideoFile(file: File, opts: { saveToLibrary: boolean; maxBytes: number }, onProgress: (percent: number) => void): Promise<Video> {
+export async function uploadVideoFile(file: File, opts: { details: VideoDetails; saveToLibrary: boolean; maxBytes: number }, onProgress: (percent: number) => void): Promise<Video> {
   const { saveToLibrary } = opts;
   const invalid = validateVideoFile(file, opts.maxBytes);
   if (invalid) throw new Error(invalid);
   const body: UploadUrlInput = {
+    ...opts.details,
     fileName: file.name,
     contentType: "video/mp4",
     sizeBytes: file.size,
@@ -62,8 +63,8 @@ export async function uploadVideoFile(file: File, opts: { saveToLibrary: boolean
   return apiFetch<Video>(`/api/videos/${video.id}/complete`, { method: "POST" });
 }
 
-export function importPickedDriveFile(picked: PickedDriveFile, saveToLibrary: boolean): Promise<Video> {
-  const body: ImportDriveInput = { fileId: picked.id, saveToLibrary };
+export function importPickedDriveFile(picked: PickedDriveFile, details: VideoDetails, saveToLibrary: boolean): Promise<Video> {
+  const body: ImportDriveInput = { ...details, fileId: picked.id, saveToLibrary };
   return apiFetch<Video>("/api/videos/import-drive", { body });
 }
 
@@ -102,18 +103,17 @@ export function useIngestJobs({ saveToLibrary, onReady, onError }: { saveToLibra
     [onReady, update],
   );
 
-  const uploadFiles = useCallback(
-    (files: File[]) => {
-      for (const file of files) {
-        const job: IngestJob = { key: crypto.randomUUID(), name: file.name, source: "upload", phase: "transferring", progress: 0, error: null, video: null };
-        void run(job, (onProgress) => uploadVideoFile(file, { saveToLibrary, maxBytes }, onProgress));
-      }
+  /** One file per call: name and episode decide where it's stored, so they're set before the upload starts. */
+  const uploadFile = useCallback(
+    (file: File, details: VideoDetails) => {
+      const job: IngestJob = { key: crypto.randomUUID(), name: formatVideoTitle(details.name, details.episode), source: "upload", phase: "transferring", progress: 0, error: null, video: null };
+      void run(job, (onProgress) => uploadVideoFile(file, { details, saveToLibrary, maxBytes }, onProgress));
     },
     [maxBytes, run, saveToLibrary],
   );
 
   const importFromDrive = useCallback(
-    async () => {
+    async (details: VideoDetails) => {
       let picked: PickedDriveFile | null;
       try {
         picked = await pickDriveVideo();
@@ -123,13 +123,13 @@ export function useIngestJobs({ saveToLibrary, onReady, onError }: { saveToLibra
       }
       if (!picked) return;
       const file = picked;
-      const job: IngestJob = { key: crypto.randomUUID(), name: file.name, source: "drive", phase: "transferring", progress: null, error: null, video: null };
-      await run(job, () => importPickedDriveFile(file, saveToLibrary));
+      const job: IngestJob = { key: crypto.randomUUID(), name: formatVideoTitle(details.name, details.episode), source: "drive", phase: "transferring", progress: null, error: null, video: null };
+      await run(job, () => importPickedDriveFile(file, details, saveToLibrary));
     },
     [onError, run, saveToLibrary],
   );
 
   const dismiss = useCallback((key: string) => setJobs((js) => js.filter((j) => j.key !== key)), []);
 
-  return { jobs, uploadFiles, importFromDrive, dismiss };
+  return { jobs, uploadFile, importFromDrive, dismiss };
 }

@@ -16,8 +16,11 @@ import { useRef, useState } from "react";
 import { IngestJobRow } from "@/components/library/IngestJobRow";
 import { VideoThumb } from "@/components/VideoThumb";
 import { DriveButton } from "@/components/DriveButton";
+import { detailsComplete, VideoDetailsFields } from "@/components/VideoDetailsFields";
+import { useConfig } from "@/lib/client/api";
 import type { IngestJob } from "@/lib/client/ingest";
 import { formatBytes, formatDuration } from "@/lib/format";
+import type { VideoDetails } from "@/lib/schemas";
 import type { Video } from "@/lib/types";
 
 export type VideoSource = "computer" | "drive" | "library";
@@ -29,8 +32,13 @@ interface Props {
   onSaveToLibraryChange: (v: boolean) => void;
   /** Latest upload/import started from this composer, for the current source. */
   job: IngestJob | undefined;
+  /** Name + episode for a new upload/import; they decide the storage path, so they come first. */
+  details: VideoDetails;
+  onDetailsChange: (d: VideoDetails) => void;
   onUpload: (file: File) => void;
   onPickFromDrive: () => void;
+  /** Drop the current upload/import to start over with another file (and other details). */
+  onChooseAgain: () => void;
   libraryVideos: Video[] | undefined;
   libraryVideoId: string | null;
   onLibraryVideoChange: (id: string | null) => void;
@@ -41,6 +49,10 @@ export function VideoSourceSection(props: Props) {
   const fileInput = useRef<HTMLInputElement>(null);
   const [dragOver, setDragOver] = useState(false);
   const busy = job?.phase === "transferring";
+  const maxBytes = useConfig().data?.maxUploadBytes;
+  // Once a file is on its way, its name/episode are fixed; "Choose a different file" starts over.
+  const locked = !!job && job.phase !== "failed";
+  const ready = detailsComplete(props.details);
 
   const pickFile = (files: FileList | null) => {
     const file = files?.[0];
@@ -61,9 +73,12 @@ export function VideoSourceSection(props: Props) {
         </ToggleButton>
       </ToggleButtonGroup>
 
+      {source !== "library" && <VideoDetailsFields value={props.details} onChange={props.onDetailsChange} disabled={locked} />}
+
       {source === "computer" && (
         <>
-          {!job || job.phase === "failed" ? (
+          {!locked && !ready && <Typography variant="caption" color="text.secondary" component="p">Enter the name and episode first: they decide where the video is stored.</Typography>}
+          {!locked && ready ? (
             <div
               onDragOver={(e) => {
                 e.preventDefault();
@@ -82,7 +97,7 @@ export function VideoSourceSection(props: Props) {
             >
               <CloudUploadOutlinedIcon sx={{ fontSize: 40 }} className="text-indigo-500" />
               <p className="mt-2 font-semibold">Drop an MP4 here, or click to choose</p>
-              <p className="mt-1 text-sm text-slate-500">H.264 + AAC · up to 4 GB · uploads start right away</p>
+              <p className="mt-1 text-sm text-slate-500">H.264 + AAC{maxBytes ? ` · up to ${formatBytes(maxBytes)}` : ""} · uploads start right away</p>
             </div>
           ) : null}
           <input
@@ -96,8 +111,8 @@ export function VideoSourceSection(props: Props) {
             }}
           />
           {job && <IngestJobRow job={job} />}
-          {job && job.phase !== "transferring" && (
-            <Button size="small" onClick={() => fileInput.current?.click()}>
+          {job && job.phase === "ready" && (
+            <Button size="small" onClick={props.onChooseAgain}>
               Choose a different file
             </Button>
           )}
@@ -107,10 +122,18 @@ export function VideoSourceSection(props: Props) {
       {source === "drive" && (
         <>
           {job && <IngestJobRow job={job} />}
-          {!busy && <DriveButton label={job ? "Choose a different file" : "Choose from Google Drive"} onPick={props.onPickFromDrive} returnTo="/compose?source=drive" />}
+          {job?.phase === "ready" ? (
+            <Button size="small" onClick={props.onChooseAgain}>
+              Choose a different file
+            </Button>
+          ) : (
+            !busy && <DriveButton label="Choose from Google Drive" onPick={props.onPickFromDrive} returnTo="/compose?source=drive" disabled={!ready} />
+          )}
           {!job && (
             <Typography variant="caption" color="text.secondary" component="p">
-              The app can open only the files you pick. The server copies the file into storage, which can take a minute for large files.
+              {ready
+                ? "The app can open only the files you pick. The server copies the file into storage, which can take a minute for large files."
+                : "Enter the name and episode first: they decide where the video is stored."}
             </Typography>
           )}
         </>

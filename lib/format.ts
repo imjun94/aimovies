@@ -41,9 +41,22 @@ export function thumbGradient(id: string): string {
   return `linear-gradient(135deg, hsl(${h} 70% 55%), hsl(${(h + 50) % 360} 75% 40%))`;
 }
 
-export const titleFromFileName = (name: string) =>
-  name
-    .replace(/\.[^.]+$/, "")
-    .replace(/[-_]+/g, " ")
-    .trim()
-    .replace(/^\w/, (c) => c.toUpperCase()) || "Untitled video";
+/** Default post title and the video's display title: "Name | Episode". */
+export const formatVideoTitle = (name: string, episode: string) => (episode ? `${name} | ${episode}` : name);
+
+/**
+ * Folder/file-safe slug for storage paths: Vietnamese diacritics removed ("Tập 1" → "tap-1"),
+ * so keys stay readable in the R2 dashboard and URL-safe for Upload-Post to fetch.
+ */
+export function storageSlug(text: string): string {
+  const slug = text
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[đĐ]/g, "d")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 80)
+    .replace(/-+$/, "");
+  return slug || "untitled";
+}

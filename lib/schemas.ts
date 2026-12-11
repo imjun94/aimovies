@@ -12,7 +12,14 @@ export const ALLOWED_VIDEO_TYPES = ["video/mp4"] as const;
 
 const platform = z.enum(PLATFORMS);
 
-export const uploadUrlSchema = z.object({
+/** Every video belongs to a named series and has an episode; both decide its storage path. */
+export const videoDetailsSchema = z.object({
+  name: z.string().trim().min(1, { message: "Enter the video name" }).max(100, { message: "Name is at most 100 characters" }),
+  episode: z.string().trim().min(1, { message: "Enter the episode" }).max(50, { message: "Episode is at most 50 characters" }),
+});
+export type VideoDetails = z.infer<typeof videoDetailsSchema>;
+
+export const uploadUrlSchema = videoDetailsSchema.extend({
   fileName: z.string().min(1).max(255),
   contentType: z.enum(ALLOWED_VIDEO_TYPES, { message: "Only MP4 videos are supported" }),
   /** Checked against the current limit from Settings on the server. */
@@ -23,7 +30,7 @@ export const uploadUrlSchema = z.object({
 });
 export type UploadUrlInput = z.infer<typeof uploadUrlSchema>;
 
-export const importDriveSchema = z.object({
+export const importDriveSchema = videoDetailsSchema.extend({
   fileId: z.string().min(1).max(200),
   saveToLibrary: z.boolean(),
 });
@@ -38,8 +45,7 @@ export const updateSettingsSchema = z.object({
 });
 export type UpdateSettingsInput = z.infer<typeof updateSettingsSchema>;
 
-export const updateVideoSchema = z.object({
-  title: z.string().trim().min(1).max(200),
+export const updateVideoSchema = videoDetailsSchema.extend({
   tags: z.array(z.string().trim().toLowerCase().min(1).max(40)).max(20),
 });
 
