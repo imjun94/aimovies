@@ -2,7 +2,7 @@
 
 import useSWR, { type SWRConfiguration } from "swr";
 import { OPEN_POST_STATUSES } from "@/lib/status";
-import type { AppConfig, AppSettings, Integrations, Post, PostDetail, Video } from "@/lib/types";
+import type { AppConfig, AppSettings, ArchiveVideo, DriveArchive, Integrations, Post, PostDetail, Video } from "@/lib/types";
 
 export class ApiClientError extends Error {
   constructor(
@@ -40,6 +40,13 @@ export const useIntegrations = () => useSWR<Integrations>("/api/integrations", f
 
 /** Full-page navigation into the Drive link flow; Google sends the user back to `next`. */
 export const driveConnectUrl = (next: string) => `/api/integrations/google-drive/connect?next=${encodeURIComponent(next)}`;
+
+/** Same flow, linking the team's archive Drive account instead of the user's own. */
+export const archiveConnectUrl = (next: string) => `/api/integrations/google-drive/connect?target=archive&next=${encodeURIComponent(next)}`;
+
+export const useDriveArchive = () => useSWR<DriveArchive>("/api/archive", fetcher);
+
+export const useArchiveVideos = () => useSWR<ArchiveVideo[]>("/api/archive/videos", fetcher);
 
 export const useLibraryVideos = (opts?: SWRConfiguration) => useSWR<Video[]>("/api/videos", fetcher, opts);
 

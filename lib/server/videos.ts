@@ -8,7 +8,7 @@ import type { Post, Video, VideoRetention } from "@/lib/types";
 import { ApiError } from "./api";
 import { getDriveFileMeta, openDriveFileStream } from "./drive";
 import { fromSnapshot, postsCol, videosCol } from "./firestore";
-import { driveAccessToken } from "./google-drive-link";
+import { driveAccessToken, userDrive } from "./google-drive-link";
 import { copyObject, deleteObject, headObject, presignDownload, presignUpload, uploadStream, videoObjectKey } from "./r2";
 import { assertUploadSize } from "./settings";
 
@@ -112,7 +112,7 @@ export async function completeUpload(id: string): Promise<Video> {
 
 /** Streams one picked Drive file into R2 (architecture §6.3), using the user's linked Drive. */
 export async function importFromDrive(user: SessionUser, input: ImportDriveInput): Promise<Video> {
-  const { accessToken } = await driveAccessToken(user.uid);
+  const { accessToken } = await driveAccessToken(userDrive(user.uid));
   const meta = await getDriveFileMeta(input.fileId, accessToken);
   if (meta.mimeType !== "video/mp4") throw new ApiError(400, `“${meta.name}” isn't an MP4 video. Only MP4 (H.264 + AAC) is supported.`);
   await assertUploadSize(meta.sizeBytes, meta.name);

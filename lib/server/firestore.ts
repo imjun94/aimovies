@@ -4,6 +4,7 @@ import { adminDb } from "@/lib/firebase/admin";
 
 export const videosCol = () => adminDb().collection("videos");
 export const postsCol = () => adminDb().collection("posts");
+export const archiveVideosCol = () => adminDb().collection("archiveVideos");
 
 /** Firestore Timestamp → ISO string, recursively, so docs can be returned as the shared DTO types. */
 function toPlain(value: unknown): unknown {

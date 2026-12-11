@@ -29,10 +29,13 @@ npm run dev                                 # http://localhost:3000
     keeps the refresh token, encrypted with `TOKEN_ENCRYPTION_KEY`, in `users/{uid}/integrations/google-drive`.
     Set `GOOGLE_OAUTH_CLIENT_ID` / `GOOGLE_OAUTH_CLIENT_SECRET` from a Web OAuth client in the same project as
     Firebase, and add `<origin>/api/integrations/google-drive/callback` as an Authorized redirect URI for each domain.
-4. **Upload-Post**: Basic plan or higher (the Free plan has no TikTok). Create one profile, connect the 4 accounts
+4. **Drive archive**: also enable the **Google Sheets API** in the same project. In **Settings → Drive archive**, someone
+   links the team Google account that should hold the videos (once, for everyone; stored in `config/drive-archive-link`).
+   The app creates a `GU Team Videos` folder and a `GU Team Videos log` sheet in it (ids in `config/drive-archive`).
+5. **Upload-Post**: Basic plan or higher (the Free plan has no TikTok). Create one profile, connect the 4 accounts
 
    (Instagram must be a Business/Creator account, Facebook a Page) and put the profile name in `UPLOAD_POST_USER`.
-5. **Vercel**: add all env vars. `vercel.json` runs `/api/cron/sync-posts` once a day (Hobby plan limit); the cron
+6. **Vercel**: add all env vars. `vercel.json` runs `/api/cron/sync-posts` once a day (Hobby plan limit); the cron
 
    authenticates with `CRON_SECRET`.
 
@@ -56,6 +59,19 @@ npm run dev                                 # http://localhost:3000
    polls `/api/posts/[id]/sync` every 10 s while it is in progress; the posts list syncs every 30 s; the daily cron
     catches the rest and cleans up temporary files. Failed platforms can be retried from the post page.
 
+## Drive archive
+
+`/archive` uploads videos to the team's Google Drive, separate from the R2 library (not used for posting).
+
+1. Enter **Name**, **Episode** and **Description**, then choose the video (any `video/*` file, no app size limit).
+2. The server opens a resumable Drive upload session in `GU Team Videos/<Name>/` (file named `<Episode>.<ext>`, the
+   description as the Drive file description, `appProperties.videoId` = the Firestore id). The browser sends the file to
+   Drive in 32 MiB chunks and resumes after network errors.
+3. `POST /api/archive/videos/[id]/complete` finds the file by `appProperties.videoId` and appends a row to the sheet:
+   `Video ID | Name | Episode | Description | File name | Size | Drive link | Uploaded by | Uploaded at`.
+   If the row fails, the video shows **Add to sheet** to retry. Firestore `archiveVideos/{id}` keeps the same data, so
+   the sheet's **Video ID** column matches each row back to the app.
+
 ## Sign-in and access
 
 - Every page except `/login` and `/pending` needs a session. Signed-out visits redirect to `/login?next=…`.
@@ -78,7 +94,8 @@ Pages
 | `/compose?videoId=` | Video source, platforms, captions, YouTube and TikTok options, post now or schedule |
 | `/posts` | Post history with status tabs and filters |
 | `/posts/[postId]` | Per-platform status, links, errors, retry failed platforms, Upload-Post IDs |
-| `/settings` | Team upload size limit, and your linked Google Drive |
+| `/archive` | Upload videos with name, episode and description to the team Google Drive and log them in the sheet |
+| `/settings` | Team upload size limit, the team's archive Drive, and your linked Google Drive |
 
 ## Where things live
 

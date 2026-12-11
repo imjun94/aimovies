@@ -16,10 +16,10 @@ import { useSWRConfig } from "swr";
 import { useDriveLinkOutcome } from "@/components/DriveButton";
 import { useNotify } from "@/components/providers/ToastProvider";
 import { PageHeader } from "@/components/ui";
-import { apiFetch, driveConnectUrl, useIntegrations, useSettings } from "@/lib/client/api";
+import { apiFetch, archiveConnectUrl, driveConnectUrl, useDriveArchive, useIntegrations, useSettings } from "@/lib/client/api";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { UPLOAD_LIMIT_CEILING_BYTES, UPLOAD_LIMIT_FLOOR_BYTES, type UpdateSettingsInput } from "@/lib/schemas";
-import type { AppSettings } from "@/lib/types";
+import type { AppSettings, DriveArchive } from "@/lib/types";
 
 const GB = 1_000_000_000;
 const toGb = (bytes: number) => String(Math.round((bytes / GB) * 100) / 100);
@@ -31,6 +31,7 @@ export default function SettingsPage() {
       <PageHeader title="Settings" subtitle="Upload rules for the whole team, and the accounts you've linked." />
       <div className="grid max-w-3xl gap-6">
         <UploadSettings />
+        <ArchiveDrive />
         <LinkedServices />
       </div>
     </>
@@ -156,6 +157,87 @@ function LinkedServices() {
         ) : (
           <Button variant="contained" href={driveConnectUrl("/settings")} startIcon={<AddToDriveIcon />}>
             Link Google Drive
+          </Button>
+        )}
+      </div>
+    </Card>
+  );
+}
+
+function ArchiveDrive() {
+  const notify = useNotify();
+  const { data, error, mutate } = useDriveArchive();
+  const [unlinking, setUnlinking] = useState(false);
+
+  const unlink = async () => {
+    setUnlinking(true);
+    try {
+      await mutate(await apiFetch<DriveArchive>("/api/archive", { method: "DELETE" }), { revalidate: false });
+      notify("Archive Drive unlinked. Its files, folder and sheet stay in that Google Drive.");
+    } catch (err) {
+      notify(err instanceof Error ? err.message : "Couldn't unlink the archive Drive.", "error");
+    } finally {
+      setUnlinking(false);
+    }
+  };
+
+  return (
+    <Card className="p-5">
+      <Typography variant="subtitle1" className="!font-semibold">
+        Drive archive
+      </Typography>
+      <Typography variant="body2" color="text.secondary" className="!mb-4">
+        One Google account for the whole team. The Drive archive page uploads videos into it and logs each one in a Google Sheet.
+      </Typography>
+
+      <div className="flex flex-col gap-4 rounded-xl border border-slate-200 p-4 sm:flex-row sm:items-center">
+        <AddToDriveIcon className="text-slate-500" />
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-sm font-semibold">Team Google Drive</span>
+            {data?.account && <Chip size="small" color="success" label="Linked" />}
+          </div>
+          <Typography variant="body2" color="text.secondary">
+            {data?.account
+              ? `${data.account.email || "Google account"} · linked ${formatDate(data.account.linkedAt)}${data.account.linkedByName ? ` by ${data.account.linkedByName}` : ""}`
+              : "Link the account that should hold the videos, e.g. the one with the Google One storage plan. The app sees only the files it creates."}
+          </Typography>
+          {data?.account && (
+            <div className="mt-1 flex flex-wrap gap-3 text-sm">
+              {data.folderUrl && (
+                <a href={data.folderUrl} target="_blank" rel="noopener" className="text-brand hover:underline">
+                  Open folder
+                </a>
+              )}
+              {data.sheetUrl && (
+                <a href={data.sheetUrl} target="_blank" rel="noopener" className="text-brand hover:underline">
+                  Open log sheet
+                </a>
+              )}
+              {!data.folderUrl && <span className="text-amber-700">The folder and sheet are created with the first upload.</span>}
+            </div>
+          )}
+        </div>
+        {error ? (
+          <Typography variant="body2" color="error">
+            Couldn&apos;t load
+          </Typography>
+        ) : !data ? (
+          <Skeleton variant="rounded" width={150} height={36} />
+        ) : !data.available ? (
+          <Chip size="small" label="Not configured on the server" />
+        ) : data.account ? (
+          <div className="flex gap-2">
+            <Button variant="outlined" href={archiveConnectUrl("/settings")}>
+              Change
+            </Button>
+            <Button variant="outlined" color="error" onClick={unlink} disabled={unlinking} startIcon={unlinking ? <CircularProgress size={16} /> : <LinkOffIcon />}>
+              Unlink
+            </Button>
+          </div>
+        ) : (
+          <Button variant="contained" href={archiveConnectUrl("/settings")} startIcon={<AddToDriveIcon />}>
+            Link account
           </Button>
         )}
       </div>

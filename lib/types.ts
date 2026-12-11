@@ -120,6 +120,45 @@ export interface Integrations {
   googleDrive: DriveLink | null;
 }
 
+export type ArchiveVideoStatus = "uploading" | "ready";
+
+/**
+ * A video uploaded to the team's archive Google Drive (Drive archive page). Separate from the
+ * R2 Library: these files are kept in Drive, each logged as one row of the archive sheet, keyed
+ * by `id` (the sheet's "Video ID" column) so the sheet can be matched back to the app.
+ */
+export interface ArchiveVideo {
+  id: string;
+  name: string;
+  episode: string;
+  /** "Name | Episode". */
+  title: string;
+  description: string;
+  /** The file name on the uploader's computer. */
+  fileName: string;
+  contentType: string;
+  sizeBytes: number;
+  /** "uploading" until the browser finishes sending the file to Drive. */
+  status: ArchiveVideoStatus;
+  driveFileId: string | null;
+  driveUrl: string | null;
+  /** Logged in the archive sheet. Stays false if writing the row failed; completing again retries it. */
+  inSheet: boolean;
+  createdBy: string;
+  createdByName: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** The team's archive Drive: the linked account and where its folder and sheet are. */
+export interface DriveArchive {
+  /** false until GOOGLE_OAUTH_CLIENT_ID / _SECRET and TOKEN_ENCRYPTION_KEY are set on the server. */
+  available: boolean;
+  account: { email: string; linkedAt: string; linkedByName: string | null } | null;
+  folderUrl: string | null;
+  sheetUrl: string | null;
+}
+
 export interface PostDetail {
   post: Post;
   video: Video | null;

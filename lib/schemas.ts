@@ -36,6 +36,15 @@ export const importDriveSchema = videoDetailsSchema.extend({
 });
 export type ImportDriveInput = z.infer<typeof importDriveSchema>;
 
+/** Drive archive upload: the file goes straight from the browser to Google Drive, so no R2 size limit. */
+export const archiveUploadSchema = videoDetailsSchema.extend({
+  description: z.string().trim().max(5000, { message: "Description is at most 5000 characters" }),
+  fileName: z.string().min(1).max(255),
+  contentType: z.string().regex(/^video\//, { message: "Choose a video file" }),
+  sizeBytes: z.number().int().positive(),
+});
+export type ArchiveUploadInput = z.infer<typeof archiveUploadSchema>;
+
 export const updateSettingsSchema = z.object({
   maxUploadBytes: z
     .number()

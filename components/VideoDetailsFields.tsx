@@ -3,7 +3,7 @@
 import Autocomplete from "@mui/material/Autocomplete";
 import TextField from "@mui/material/TextField";
 import { useMemo } from "react";
-import { useLibraryVideos } from "@/lib/client/api";
+import { useArchiveVideos, useLibraryVideos } from "@/lib/client/api";
 import { videoDetailsSchema, type VideoDetails } from "@/lib/schemas";
 
 export const EMPTY_DETAILS: VideoDetails = { name: "", episode: "" };
@@ -11,12 +11,16 @@ export const EMPTY_DETAILS: VideoDetails = { name: "", episode: "" };
 export const detailsComplete = (d: VideoDetails) => videoDetailsSchema.safeParse(d).success;
 
 /**
- * Name (series) + Episode. Name suggests the series already in the Library, so new episodes
- * land in the same storage folder.
+ * Name (series) + Episode. Name suggests the series already in the Library and the Drive archive,
+ * so new episodes land in the same folder and the names match across both.
  */
 export function VideoDetailsFields({ value, onChange, disabled, autoFocus }: { value: VideoDetails; onChange: (v: VideoDetails) => void; disabled?: boolean; autoFocus?: boolean }) {
   const { data: videos } = useLibraryVideos();
-  const names = useMemo(() => [...new Set((videos ?? []).map((v) => v.name).filter(Boolean))].sort((a, b) => a.localeCompare(b)), [videos]);
+  const { data: archived } = useArchiveVideos();
+  const names = useMemo(
+    () => [...new Set([...(videos ?? []), ...(archived ?? [])].map((v) => v.name).filter(Boolean))].sort((a, b) => a.localeCompare(b)),
+    [videos, archived],
+  );
 
   return (
     <div className="grid gap-3 sm:grid-cols-[2fr_1fr]">

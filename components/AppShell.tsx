@@ -1,6 +1,7 @@
 "use client";
 
 import AddCircleOutlineIcon from "@mui/icons-material/AddCircleOutlineOutlined";
+import AddToDriveIcon from "@mui/icons-material/AddToDrive";
 import HistoryIcon from "@mui/icons-material/History";
 import LogoutIcon from "@mui/icons-material/Logout";
 import MenuIcon from "@mui/icons-material/Menu";
@@ -26,6 +27,7 @@ const NAV = [
   { href: "/library", label: "Library", Icon: VideoLibraryOutlinedIcon },
   { href: "/compose", label: "New post", Icon: AddCircleOutlineIcon },
   { href: "/posts", label: "Posts", Icon: HistoryIcon },
+  { href: "/archive", label: "Drive archive", Icon: AddToDriveIcon },
   { href: "/settings", label: "Settings", Icon: SettingsOutlinedIcon },
 ];
 
